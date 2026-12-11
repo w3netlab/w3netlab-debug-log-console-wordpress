@@ -25,3 +25,28 @@ hidden from visitors, and shows the log in the dashboard.
   WordPress.org published.
 
 Files listed in `.distignore` stay out of the WordPress.org release.
+
+## Working on the plugin
+
+You need PHP, Composer, Node and Docker Desktop.
+
+```powershell
+composer install && npm install
+```
+
+```powershell
+npm run env:start
+```
+
+The local site is at http://localhost:8896/wp-admin/ (user `admin`, password `password`).
+
+| Command | What it does |
+| --- | --- |
+| `composer lint` | Checks the WordPress coding standards |
+| `npm test` | Runs the unit tests |
+| `npm run test:e2e` | Enables, disables and uninstalls the plugin on the local site |
+| `npm run build` | Puts the release files in `dist/` |
+| `npm run env:stop` | Stops the local site |
+
+- [Improvement plan](docs/improvement-plan.md)
+- [How to publish a release](docs/release.md)

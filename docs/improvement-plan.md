@@ -1,0 +1,87 @@
+# Improvement plan
+
+Review of version 1.0.0, done on 11 December 2026.
+
+## Short result
+
+The plugin is in good shape. No serious security problem was found:
+
+- Only administrators (network administrators on multisite) can open the page or use its actions.
+- Every action checks a nonce and the user's permission.
+- Log text is escaped before it is shown.
+- Log file paths are checked, and symbolic links are refused.
+- Large logs are read in a limited way, so they do not fill the memory.
+- Nothing is sent to other servers.
+
+The problems found were in unusual `wp-config.php` files, in showing the log, and in an
+out-of-date "Tested up to" value.
+
+The support forum and the reviews were empty, so there are no user reports yet.
+
+Size: **S** = less than half a day, **M** = about a day, **L** = several days.
+Risk means the risk for sites that already use the plugin.
+
+## Version 1.1.0 (in the pull request)
+
+Ordered by importance. Items 1, 2, 4, 5, 6 and 7 were seen on a real WordPress with version
+1.0.0 before they were fixed.
+
+| # | Problem in 1.0.0 | Fix | Size | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | If `WP_DEBUG` was already set with `const` or in an included file, the plugin added a second definition. PHP then gave a warning on every page, and visitors could see it on hosts that show errors. It stayed even after the plugin said logging was off. | The plugin's block sets a value only when it is free. `const` is recognized and reported. | S | Low |
+| 2 | If `wp-config.php` had commented-out code such as `require_once ABSPATH . 'wp-settings.php';`, the block could be placed inside the comment. The whole site then failed with error 500. Rare, but severe. | Comments are ignored, and the new file is checked for PHP syntax errors before it is written. | S | Low |
+| 3 | "Tested up to" was 7.0, but WordPress is at 7.2. Plugin Check warns that such a plugin does not show up in searches. | Tested with 7.2 and updated. | S | None |
+| 4 | Log lines were split at some letters (for example the Russian "х"), and lines with invalid characters were shown empty. | Lines are split only at real line breaks, and invalid characters are replaced on screen. The file is not changed. | S | Low |
+| 5 | A log ending in one line longer than 512 KB was shown as "The log is empty". | The end of that line is shown. | S | Low |
+| 6 | A normal new site showed "Frontend display: Visible — unsafe" although errors were hidden. | The card shows the setting PHP really uses. | S | Low |
+| 7 | `define( 'WP_DEBUG', false ); // comment` was refused, so logging could not be enabled. | A comment on the same line is accepted and restored exactly. | S | Low |
+| 8 | Entries could get the wrong severity because of words inside the message. | The label written by PHP is used. | S | Low |
+| 9 | Deleting the plugin could leave older log files behind, without the files that protect them. | All logs with the plugin's filename pattern are deleted. Protection files stay if a log cannot be deleted. | S | Low |
+| 10 | Every visit caused a database query, even with logging off. | The query runs only when needed. | S | Low |
+| 11 | If WordPress uses no `wp-config.php` of its own, the plugin could pick the file of another WordPress in the folder above. | The same rule as WordPress itself is used. | S | Low |
+| 12 | Missing screen reader labels, weak contrast of line numbers, and plural forms that do not work in every language. | Fixed. | S | None |
+| 13 | The readme did not say that Nginx ignores the protection files, or that the plugin should be deactivated before removing it by FTP. | Two new questions in the FAQ. | S | None |
+
+Sites that already have the 1.0.0 block in `wp-config.php` keep it. Version 1.1.0 can still
+switch it on and off and remove it.
+
+## Version 1.2.0 (suggested next)
+
+| # | Idea | Why | Size | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | Make the end time work without the plugin. The block in `wp-config.php` would check the time itself. | Today, if the plugin folder is removed by FTP or the plugin fails while logging is on, logging never stops. | M | Medium: changes the block in `wp-config.php` |
+| 2 | Check whether the log can be opened from the web, and show a warning with the Nginx rule. The site would only ask itself. | On Nginx only the random filename protects the log. | M | Low |
+| 3 | Limit the log size while logging is on. | The log can fill the disk. Today there is only a notice after 10 MB, when somebody opens the page. | M | Low |
+| 4 | Say which setting blocked logging. | The current message only says that the settings "did not match". | S | None |
+| 5 | Accept `defined( 'WP_DEBUG' ) \|\| define( ... )` and simple values such as `1` and `0`. | More sites can use the plugin. | S | Low |
+
+## Needs your decision
+
+| # | Question | Suggestion |
+| --- | --- | --- |
+| 1 | The three public screenshots show a real hosting account name, a test domain and that site's secret log filename. Replace them? | Yes. Take new ones from a local site, and delete that log (or the plugin) on the test site. Screenshot 2 also shows an empty log, but its caption promises log entries. |
+| 2 | Almost every new site has `define( 'WP_DEBUG', false );`. The plugin shows a yellow warning and asks for a tick box first. Should this normal case be one click? | Yes, for exactly this default value. |
+| 3 | Some sites set `DISALLOW_FILE_MODS` to forbid file changes from the dashboard. The plugin still edits `wp-config.php` there. Should it stop? | Yes for first-time setup. Sites already set up would keep working. |
+| 4 | Logs stay until somebody deletes them. They can contain personal data. Delete them automatically after some days? | Offer it as a setting, off by default. |
+| 5 | Show the newest entry first, or open the list at the bottom? Today it opens at the oldest of the last 1,500 lines. | Open at the bottom. |
+| 6 | Keep "Until manually disabled"? It goes against the idea of time-limited logging. | Keep it, but show a reminder after 24 hours. |
+| 7 | The green message disappears after 5 seconds. Slow readers and screen reader users can miss it. | Let it stay until it is closed. |
+
+## Later, or only if users ask
+
+- Hide email addresses and keys in a download (M). It can never find everything, so it must not be presented as complete.
+- WP-CLI commands to switch logging on and off (M).
+- Better layout for right-to-left languages (S).
+- A clear message when the PHP `tokenizer` extension is missing (S). The page cannot open without it.
+- Sites where another plugin changes the uploads folder only for some requests (S). The marker file may then not be found.
+
+## What was checked
+
+- All PHP, JavaScript and CSS, the readme, the WordPress.org page, the forum and the reviews.
+- PHPCS with the WordPress standards and PHP 7.4+ compatibility: 90 style findings in 1.0.0, none now.
+- Plugin Check 2.2.0 on the release files: "Tested up to" was the only real finding in 1.0.0, none now.
+- Unit tests and a full test over the web: WordPress 7.2 with PHP 8.3, and WordPress 6.0 with PHP 7.4.
+- Unit tests as multisite on WordPress 7.2.
+
+Not checked: a real Nginx, IIS or LiteSpeed server, a real hosting account, the network admin
+page in a browser, and a real screen reader.
