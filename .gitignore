@@ -1,0 +1,24 @@
+# Dependencies
+/vendor/
+/node_modules/
+
+# Local WordPress, builds and test output
+/.wp-env.override.json
+/build/
+/dist/
+*.zip
+.phpunit.result.cache
+/.phpunit.cache/
+
+# Never commit logs, configuration or secrets
+*.log
+wp-config.php
+.env
+.env.*
+
+# Editors and operating systems
+.idea/
+.vscode/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
