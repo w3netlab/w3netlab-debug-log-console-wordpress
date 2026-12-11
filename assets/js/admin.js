@@ -34,9 +34,7 @@
 		);
 		const shutoffTime = document.querySelector( '.wdlc-auto-shutoff-time' );
 		const countdown = document.querySelector( '.wdlc-auto-shutoff-countdown' );
-		const successNotice = document.querySelector(
-			'.wdlc-action-notice.notice-success.is-dismissible'
-		);
+		const viewer = document.getElementById( 'wdlc-log-viewer' );
 
 		function filterEntries() {
 			if ( ! search || ! level ) {
@@ -129,20 +127,11 @@
 			}
 		}
 
-		if ( successNotice ) {
-			window.setTimeout( function () {
-				if ( ! successNotice.isConnected ) {
-					return;
-				}
-
-				successNotice.classList.add( 'is-wdlc-hiding' );
-
-				window.setTimeout( function () {
-					successNotice.remove();
-				}, 250 );
-			}, 5000 );
-		}
-
 		filterEntries();
+
+		// The newest entries are at the end.
+		if ( viewer ) {
+			viewer.scrollTop = viewer.scrollHeight;
+		}
 	} );
 }() );

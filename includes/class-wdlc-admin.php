@@ -33,12 +33,15 @@ final class WDLC_Admin {
 		add_action( 'admin_menu', array( __CLASS__, 'add_admin_menu' ) );
 		add_action( 'network_admin_menu', array( __CLASS__, 'add_network_admin_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'render_dashboard_reminder' ) );
+		add_action( 'network_admin_notices', array( __CLASS__, 'render_dashboard_reminder' ) );
 
 		add_action( 'admin_post_wdlc_toggle_debug', array( __CLASS__, 'handle_toggle' ) );
 		add_action( 'admin_post_wdlc_restore_manual_debug', array( __CLASS__, 'handle_restore_manual_debug' ) );
 		add_action( 'admin_post_wdlc_prepare_host_setup', array( __CLASS__, 'handle_prepare_host_setup' ) );
 		add_action( 'admin_post_wdlc_repair_log_path', array( __CLASS__, 'handle_repair_log_path' ) );
 		add_action( 'admin_post_wdlc_clear_log', array( __CLASS__, 'handle_clear' ) );
+		add_action( 'admin_post_wdlc_save_retention', array( __CLASS__, 'handle_save_retention' ) );
 		add_action( 'admin_post_wdlc_rotate_log', array( __CLASS__, 'handle_rotate' ) );
 		add_action( 'admin_post_wdlc_download_log', array( __CLASS__, 'handle_download' ) );
 		add_action( 'admin_post_wdlc_download_rotated_log', array( __CLASS__, 'handle_download_rotated' ) );
@@ -186,7 +189,8 @@ final class WDLC_Admin {
 		$can_control         = current_user_can( self::control_capability() );
 		$file_exists         = $log_path && file_exists( $log_path );
 		$current_url         = self::page_url();
-		$configuration_ready = $config['writable']
+		$needs_consent       = ! empty( $config['conflicts_resolvable'] ) && empty( $config['only_default_definition'] );
+		$configuration_ready = $config['setup_allowed']
 			|| (
 				$config['marker_control_ready']
 				&& $log_path
@@ -239,7 +243,13 @@ final class WDLC_Admin {
 				</div>
 			<?php endif; ?>
 
-			<?php if ( ! empty( $config['external_definitions'] ) ) : ?>
+			<?php if ( WDLC_Plugin::needs_shutoff_reminder() ) : ?>
+				<div class="notice notice-warning inline">
+					<p><?php echo esc_html( self::reminder_text() ); ?></p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $config['external_definitions'] ) && empty( $config['only_default_definition'] ) ) : ?>
 				<div class="notice notice-warning inline">
 					<p>
 						<strong><?php esc_html_e( 'Manual debug configuration detected.', 'w3netlab-debug-log-console' ); ?></strong>
@@ -287,7 +297,7 @@ final class WDLC_Admin {
 						<p>
 							<?php
 							echo esc_html(
-								$config['writable']
+								$config['setup_allowed']
 									? __( 'Click Enable debug logging to move and rebuild the managed block before the compatible fallback settings.', 'w3netlab-debug-log-console' )
 									: __( 'The managed configuration is read only and is loading in the wrong order. Logging remains disabled until the hosting provider corrects it.', 'w3netlab-debug-log-console' )
 							);
@@ -357,11 +367,8 @@ final class WDLC_Admin {
 					__( 'Configuration access', 'w3netlab-debug-log-console' ),
 					$config['host_configuration']
 						? __( 'Host managed', 'w3netlab-debug-log-console' )
-						: ( $config['writable']
-							? __( 'Writable', 'w3netlab-debug-log-console' )
-							: ( $config['exists'] ? __( 'Read only', 'w3netlab-debug-log-console' ) : __( 'Not found', 'w3netlab-debug-log-console' ) )
-						),
-					$config['writable'] || $config['host_configuration'] ? 'active' : 'warning'
+						: self::configuration_access_label( $config ),
+					$config['setup_allowed'] || $config['host_configuration'] ? 'active' : 'warning'
 				);
 				self::status_card(
 					__( 'Log size', 'w3netlab-debug-log-console' ),
@@ -454,7 +461,7 @@ final class WDLC_Admin {
 								<option value="0"><?php esc_html_e( 'Until manually disabled', 'w3netlab-debug-log-console' ); ?></option>
 							</select>
 
-							<?php if ( ! empty( $config['external_definitions'] ) && ! empty( $config['conflicts_resolvable'] ) ) : ?>
+							<?php if ( $needs_consent ) : ?>
 								<label class="wdlc-conflict-consent">
 									<input type="checkbox" name="resolve_conflicts" value="1" required>
 									<span><?php esc_html_e( 'I approve temporarily preserving these settings and understand that their original values return when the plugin restores them.', 'w3netlab-debug-log-console' ); ?></span>
@@ -472,7 +479,7 @@ final class WDLC_Admin {
 									! $configuration_ready
 									|| ! empty( $config['preserved_configuration_error'] )
 									|| ( ! empty( $config['external_definitions'] ) && empty( $config['conflicts_resolvable'] ) )
-									|| ( ! $log_path && ! $config['writable'] )
+									|| ( ! $log_path && ! $config['setup_allowed'] )
 								)
 							);
 							?>
@@ -480,13 +487,19 @@ final class WDLC_Admin {
 							<?php
 							if ( $config['managed_enabled'] ) {
 								esc_html_e( 'Disable debug logging', 'w3netlab-debug-log-console' );
-							} elseif ( ! empty( $config['external_definitions'] ) && ! empty( $config['conflicts_resolvable'] ) ) {
+							} elseif ( $needs_consent ) {
 								esc_html_e( 'Resolve conflicts and enable logging', 'w3netlab-debug-log-console' );
 							} else {
 								esc_html_e( 'Enable debug logging', 'w3netlab-debug-log-console' );
 							}
 							?>
 						</button>
+
+						<?php if ( ! empty( $config['only_default_definition'] ) ) : ?>
+							<p class="description wdlc-default-setting-note">
+								<?php esc_html_e( 'The normal WP_DEBUG line in wp-config.php is kept as a comment and put back when you deactivate the plugin.', 'w3netlab-debug-log-console' ); ?>
+							</p>
+						<?php endif; ?>
 					</form>
 				<?php endif; ?>
 			</div>
@@ -603,6 +616,10 @@ final class WDLC_Admin {
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
+
+				<?php if ( $can_control ) : ?>
+					<?php self::render_retention_form(); ?>
+				<?php endif; ?>
 			</div>
 
 			<div class="wdlc-help">
@@ -613,6 +630,99 @@ final class WDLC_Admin {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render the choice to delete old logs automatically.
+	 *
+	 * @return void
+	 */
+	private static function render_retention_form() {
+		$current = WDLC_Log_Cleaner::get_days();
+		?>
+		<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post" class="wdlc-retention-form">
+			<input type="hidden" name="action" value="wdlc_save_retention">
+			<?php wp_nonce_field( 'wdlc_save_retention' ); ?>
+			<label for="wdlc-retention"><?php esc_html_e( 'Delete old logs automatically', 'w3netlab-debug-log-console' ); ?></label>
+			<select name="retention" id="wdlc-retention" aria-describedby="wdlc-retention-help">
+				<?php foreach ( WDLC_Log_Cleaner::CHOICES as $days ) : ?>
+					<option value="<?php echo esc_attr( $days ); ?>" <?php selected( $current, $days ); ?>>
+						<?php
+						echo esc_html(
+							0 === $days
+								? __( 'Never', 'w3netlab-debug-log-console' )
+								: sprintf(
+									/* translators: %d: number of days. */
+									_n( 'After %d day', 'After %d days', $days, 'w3netlab-debug-log-console' ),
+									$days
+								)
+						);
+						?>
+					</option>
+				<?php endforeach; ?>
+			</select>
+			<button type="submit" class="button"><?php esc_html_e( 'Save', 'w3netlab-debug-log-console' ); ?></button>
+			<p class="description" id="wdlc-retention-help">
+				<?php esc_html_e( 'The log is deleted only while logging is off and nothing was added to it for this time. The previous-log archive is deleted by its age.', 'w3netlab-debug-log-console' ); ?>
+			</p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * Text for logging without an end time that has been on for a day.
+	 *
+	 * @return string
+	 */
+	private static function reminder_text() {
+		return __( 'Debug logging has been on for more than 24 hours and has no end time. Switch it off when you no longer need it: the log keeps growing and can contain sensitive data.', 'w3netlab-debug-log-console' );
+	}
+
+	/**
+	 * Show the reminder on the dashboard home screen only.
+	 *
+	 * @return void
+	 */
+	public static function render_dashboard_reminder() {
+		$screen = get_current_screen();
+
+		if (
+			! $screen
+			|| ! in_array( $screen->id, array( 'dashboard', 'dashboard-network' ), true )
+			|| ! current_user_can( self::control_capability() )
+			|| ! WDLC_Plugin::needs_shutoff_reminder()
+		) {
+			return;
+		}
+
+		?>
+		<div class="notice notice-warning is-dismissible">
+			<p>
+				<?php echo esc_html( self::reminder_text() ); ?>
+				<a href="<?php echo esc_url( self::page_url() ); ?>"><?php esc_html_e( 'Open Debug Log Console', 'w3netlab-debug-log-console' ); ?></a>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Describe whether the plugin may change wp-config.php.
+	 *
+	 * @param array $config Configuration status.
+	 * @return string
+	 */
+	private static function configuration_access_label( $config ) {
+		if ( ! $config['exists'] ) {
+			return __( 'Not found', 'w3netlab-debug-log-console' );
+		}
+
+		if ( ! $config['file_mods_allowed'] ) {
+			return __( 'Changes not allowed', 'w3netlab-debug-log-console' );
+		}
+
+		return $config['writable']
+			? __( 'Writable', 'w3netlab-debug-log-console' )
+			: __( 'Read only', 'w3netlab-debug-log-console' );
 	}
 
 	/**
@@ -691,7 +801,7 @@ final class WDLC_Admin {
 			return;
 		}
 
-		if ( ! empty( $config['writable'] ) ) {
+		if ( ! empty( $config['setup_allowed'] ) ) {
 			return;
 		}
 
@@ -731,7 +841,7 @@ final class WDLC_Admin {
 			if ( $managed_path_ready ) {
 				?>
 				<div class="wdlc-inline-warning">
-					<strong><?php esc_html_e( 'The existing plugin-managed block is read-only.', 'w3netlab-debug-log-console' ); ?></strong>
+					<strong><?php esc_html_e( 'The plugin cannot change its existing block in wp-config.php.', 'w3netlab-debug-log-console' ); ?></strong>
 					<?php esc_html_e( 'Marker-based enable, disable, and automatic shutoff remain available. Changing the configured log path will require help from your hosting provider.', 'w3netlab-debug-log-console' ); ?>
 				</div>
 				<?php
@@ -751,7 +861,13 @@ final class WDLC_Admin {
 		<div class="wdlc-host-setup">
 			<h3><?php esc_html_e( 'Host-managed configuration', 'w3netlab-debug-log-console' ); ?></h3>
 			<p>
-				<?php esc_html_e( 'Automatic setup is unavailable because the standard wp-config.php file is missing or not writable. The plugin will not change permissions or search for hosting-specific configuration files.', 'w3netlab-debug-log-console' ); ?>
+				<?php
+				if ( $config['file_mods_allowed'] ) {
+					esc_html_e( 'Automatic setup is unavailable because the standard wp-config.php file is missing or not writable. The plugin will not change permissions or search for hosting-specific configuration files.', 'w3netlab-debug-log-console' );
+				} else {
+					esc_html_e( 'Automatic setup is unavailable because this site does not allow file changes from the dashboard (DISALLOW_FILE_MODS).', 'w3netlab-debug-log-console' );
+				}
+				?>
 			</p>
 			<p>
 				<?php esc_html_e( 'Contact your hosting provider to complete the configuration using the generated block.', 'w3netlab-debug-log-console' ); ?>
@@ -776,7 +892,7 @@ final class WDLC_Admin {
 						<li><?php esc_html_e( 'Ask the provider to resolve conflicting debug definitions and install the block before WordPress loads.', 'w3netlab-debug-log-console' ); ?></li>
 						<li><?php esc_html_e( 'After the provider confirms completion, reload this page and enable debug logging.', 'w3netlab-debug-log-console' ); ?></li>
 					</ol>
-					<textarea class="large-text code wdlc-host-code" rows="15" readonly spellcheck="false" dir="ltr" aria-label="<?php esc_attr_e( 'Generated configuration block', 'w3netlab-debug-log-console' ); ?>"><?php echo esc_textarea( $host_block ); ?></textarea>
+					<textarea class="large-text code wdlc-host-code" rows="19" readonly spellcheck="false" dir="ltr" aria-label="<?php esc_attr_e( 'Generated configuration block', 'w3netlab-debug-log-console' ); ?>"><?php echo esc_textarea( $host_block ); ?></textarea>
 					<p class="description"><?php esc_html_e( 'The block is intended for the hosting provider and remains controlled by the protected debug marker.', 'w3netlab-debug-log-console' ); ?></p>
 				<?php endif; ?>
 			<?php endif; ?>
@@ -917,6 +1033,9 @@ final class WDLC_Admin {
 		if ( $enabled ) {
 			$config = WDLC_Config_Manager::get_status();
 
+			// The normal setting of a new site needs no extra approval.
+			$resolve_conflicts = $resolve_conflicts || ! empty( $config['only_default_definition'] );
+
 			if ( ! empty( $config['external_definitions'] ) && ! $resolve_conflicts ) {
 				self::redirect_with_notice(
 					'error',
@@ -933,6 +1052,8 @@ final class WDLC_Admin {
 			WDLC_Plugin::clear_auto_disable_event();
 			WDLC_Plugin::delete_auto_disable_at();
 			WDLC_Plugin::delete_auto_disable_error();
+
+			$expires = 0;
 
 			if ( $duration > 0 ) {
 				$expires   = time() + $duration;
@@ -963,7 +1084,7 @@ final class WDLC_Admin {
 				}
 			}
 
-			$result = WDLC_Config_Manager::set_enabled( true, $log_path, $resolve_conflicts );
+			$result = WDLC_Config_Manager::set_enabled( true, $log_path, $resolve_conflicts, $expires );
 		} else {
 			$result = WDLC_Config_Manager::set_enabled( false );
 			WDLC_Plugin::delete_enable_verification();
@@ -1085,6 +1206,31 @@ final class WDLC_Admin {
 		self::redirect_with_notice(
 			'success',
 			__( 'The log content was cleared successfully.', 'w3netlab-debug-log-console' )
+		);
+	}
+
+	/**
+	 * Save when old logs are deleted.
+	 *
+	 * @return void
+	 */
+	public static function handle_save_retention() {
+		self::authorize_action( 'wdlc_save_retention', self::control_capability() );
+
+		$days = isset( $_POST['retention'] ) ? absint( $_POST['retention'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- authorize_action() verifies the action nonce immediately above.
+
+		if ( ! WDLC_Log_Cleaner::set_days( $days ) ) {
+			self::redirect_with_notice(
+				'error',
+				__( 'The setting for old logs could not be saved.', 'w3netlab-debug-log-console' )
+			);
+		}
+
+		self::redirect_with_notice(
+			'success',
+			$days > 0
+				? __( 'Old logs will be deleted automatically.', 'w3netlab-debug-log-console' )
+				: __( 'Logs will be kept until you delete them.', 'w3netlab-debug-log-console' )
 		);
 	}
 

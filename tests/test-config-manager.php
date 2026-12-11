@@ -205,6 +205,49 @@ class Test_WDLC_Config_Manager extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Marker files and the state the block must give.
+	 *
+	 * @return array
+	 */
+	public function data_markers() {
+		return array(
+			'no marker'          => array( null, false ),
+			'end time in future' => array( "2026-12-11T10:00:00+00:00\nexpires:" . ( time() + 600 ) . "\n", true ),
+			'end time passed'    => array( "2026-12-11T10:00:00+00:00\nexpires:" . ( time() - 1 ) . "\n", false ),
+			'no end time'        => array( "2026-12-11T10:00:00+00:00\n", true ),
+			'unreadable text'    => array( "expires:abc\n", true ),
+		);
+	}
+
+	/**
+	 * The block works on its own, without WordPress or the plugin.
+	 *
+	 * @dataProvider data_markers
+	 * @param string|null $marker_text Marker contents, or null for no marker.
+	 * @param bool        $expected    Whether logging must be on.
+	 */
+	public function test_block_checks_the_end_time_itself( $marker_text, $expected ) {
+		$marker = get_temp_dir() . 'wdlc-marker-' . wp_generate_password( 8, false );
+		$script = wp_tempnam( 'wdlc' );
+
+		if ( null !== $marker_text ) {
+			file_put_contents( $marker, $marker_text );
+		}
+
+		file_put_contents(
+			$script,
+			"<?php\nerror_reporting( E_ALL ); ini_set( 'display_errors', '1' );\n"
+				. $this->call( 'build_managed_block', self::LOG, $marker )
+				. "\necho json_encode( array( WP_DEBUG, WP_DEBUG_LOG, WP_DEBUG_DISPLAY, isset( \$wdlc_debug_enabled ) ) );"
+		);
+		$output = shell_exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( $script ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions -- Runs the generated block in a clean PHP process.
+		wp_delete_file( $script );
+		wp_delete_file( $marker );
+
+		$this->assertSame( array( $expected, $expected ? self::LOG : false, false, false ), json_decode( $output, true ), (string) $output );
+	}
+
+	/**
 	 * Blocks written by version 1.0.0 are still understood and removed.
 	 */
 	public function test_block_from_version_1_0_0_is_recognized() {

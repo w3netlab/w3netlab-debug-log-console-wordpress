@@ -298,12 +298,43 @@ final class WDLC_Log_Manager {
 	}
 
 	/**
+	 * Read when the current session started and when it ends.
+	 *
+	 * @return array Unix timestamps "started" and "expires". Zero means unknown or no end.
+	 */
+	public static function get_session_times() {
+		$times = array(
+			'started' => 0,
+			'expires' => 0,
+		);
+
+		if ( ! self::is_debug_enabled() ) {
+			return $times;
+		}
+
+		$contents = file_get_contents( self::get_debug_marker_path(), false, null, 0, 200 );
+
+		if ( ! is_string( $contents ) ) {
+			return $times;
+		}
+
+		$times['started'] = (int) strtotime( strtok( $contents, "\n" ) );
+
+		if ( preg_match( '/^expires:(\d+)$/m', $contents, $matches ) ) {
+			$times['expires'] = (int) $matches[1];
+		}
+
+		return $times;
+	}
+
+	/**
 	 * Exclusively create or safely remove the protected debug-state marker.
 	 *
-	 * @param bool $enabled Whether debugging should be enabled.
+	 * @param bool $enabled    Whether debugging should be enabled.
+	 * @param int  $expires_at UTC Unix timestamp when logging ends, or zero for no end.
 	 * @return true|WP_Error
 	 */
-	public static function set_debug_enabled( $enabled ) {
+	public static function set_debug_enabled( $enabled, $expires_at = 0 ) {
 		$directory = self::get_log_directory();
 		$marker    = self::get_debug_marker_path();
 
@@ -345,8 +376,13 @@ final class WDLC_Log_Manager {
 			);
 		}
 
+		// A new session replaces the running one, including its end time.
 		if ( self::is_debug_enabled() ) {
-			return true;
+			$removed = self::set_debug_enabled( false );
+
+			if ( is_wp_error( $removed ) ) {
+				return $removed;
+			}
 		}
 
 		if ( file_exists( $marker ) || is_link( $marker ) ) {
@@ -356,7 +392,7 @@ final class WDLC_Log_Manager {
 			);
 		}
 
-		$contents = gmdate( 'c' ) . "\n";
+		$contents = gmdate( 'c' ) . "\n" . ( $expires_at > 0 ? 'expires:' . (int) $expires_at . "\n" : '' );
 		$handle   = @fopen( $marker, 'x+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen,WordPress.PHP.NoSilencedErrors.Discouraged -- Exclusive creation prevents replacing another file at the validated marker path.
 
 		if ( false === $handle ) {
@@ -366,7 +402,7 @@ final class WDLC_Log_Manager {
 			);
 		}
 
-		$written = fwrite( $handle, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes a fixed timestamp to an exclusively created plugin-owned marker.
+		$written = fwrite( $handle, $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes only timestamps to an exclusively created plugin-owned marker.
 		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the exclusively created marker stream.
 
 		if ( strlen( $contents ) !== $written ) {

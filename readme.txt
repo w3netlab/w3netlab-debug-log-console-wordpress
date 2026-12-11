@@ -4,7 +4,7 @@ Tags: debug, error log, logging, developer tools, troubleshooting
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,9 +21,11 @@ It goes beyond a basic log viewer by combining controlled debug activation, auto
 * Enable or disable debug logging from Tools > Debug Log Console.
 * Keep frontend error display disabled while logging is active.
 * Automatically stop logging after 10 minutes, 30 minutes, 1 hour, 6 hours, or 24 hours.
+* The chosen end time also works if the plugin itself can no longer run.
 * See the local shutoff time and a live `hh:mm:ss` countdown.
 * Search and filter complete multi-line entries without losing stack traces.
 * Read only the newest 512 KB and display up to 1,500 lines to avoid large-log memory exhaustion.
+* Optionally delete old logs automatically after 7, 14, 30, or 90 days.
 * Download, clear, or rotate the active log through protected administrator actions.
 * Verify that the loaded debug constants match the requested state and fail safely when they do not.
 * Detect existing debug definitions and resolve only supported cases after explicit administrator approval.
@@ -67,11 +69,19 @@ Nginx ignores the `.htaccess` and `web.config` files. The log still has a long r
 
 = Should I deactivate the plugin before removing its files by FTP? =
 
-Yes. Disable logging or deactivate the plugin first. If only the plugin folder is removed, nothing is left to switch logging off at the chosen time.
+Yes. Disable logging or deactivate the plugin first, so that `wp-config.php` is cleaned up. Logging with an end time stops on time even without the plugin. Logging "until manually disabled" does not stop on its own.
 
 = Why might the enable button be unavailable? =
 
 Safe direct configuration access or protected uploads storage may be unavailable, or unsupported debug definitions may already control WordPress. The plugin remains disabled and shows the detected condition. For host-managed configuration, contact the hosting provider.
+
+= Does the plugin work when DISALLOW_FILE_MODS is set? =
+
+The plugin respects that setting and does not set up `wp-config.php` itself. It shows a block that you or your host can add by hand. Sites where the plugin is already set up can still switch logging on and off.
+
+= Are old logs deleted? =
+
+Not unless you choose it. Below the log you can select when old logs are deleted automatically.
 
 = What happens when the plugin is deactivated? =
 
@@ -92,6 +102,15 @@ No. Logs and settings stay on the WordPress installation.
 3. Search and severity filter, showing one complete error with its stack trace.
 
 == Changelog ==
+
+= 1.2.0 =
+
+* New: logging stops at the chosen end time even if the plugin can no longer run. Existing setups are updated the next time you enable logging.
+* New: optional automatic deletion of old logs. It is off by default.
+* New: a reminder when logging without an end time has been on for more than 24 hours.
+* Changed: sites with the normal `WP_DEBUG` line can enable logging with one click.
+* Changed: `DISALLOW_FILE_MODS` is respected when setting up `wp-config.php`.
+* Changed: the log opens at the newest entries, and messages stay until you close them.
 
 = 1.1.0 =
 
@@ -114,6 +133,10 @@ No. Logs and settings stay on the WordPress installation.
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.2.0 =
+
+Logging now stops on time even without the plugin, and old logs can be deleted automatically.
 
 = 1.1.0 =
 
