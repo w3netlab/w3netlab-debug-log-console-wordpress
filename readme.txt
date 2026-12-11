@@ -2,9 +2,9 @@
 Contributors: w3netlab
 Tags: debug, error log, logging, developer tools, troubleshooting
 Requires at least: 6.0
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,11 +33,11 @@ It goes beyond a basic log viewer by combining controlled debug activation, auto
 
 Logs are stored in a `w3netlab-debug-log-console` folder under the runtime uploads directory resolved by WordPress. The active log uses a randomized filename.
 
-The plugin creates Apache/OpenLiteSpeed and IIS access-control files plus an index file. It validates paths, rejects symbolic links, and never creates temporary PHP files beside `wp-config.php`.
+The plugin creates Apache/OpenLiteSpeed and IIS access-control files plus an index file. Nginx does not read those files; see the FAQ for the rule to add. The plugin validates paths, rejects symbolic links, and never creates temporary PHP files beside `wp-config.php`.
 
 = Configuration safety =
 
-Automatic setup is available only when WordPress has safe direct access to a regular, writable `wp-config.php` file. Updates are limited to recognized debug definitions and the plugin-owned block, then read back and verified. If verification fails, the plugin attempts to restore the original content.
+Automatic setup is available only when WordPress has safe direct access to a regular, writable `wp-config.php` file. Updates are limited to recognized debug definitions and the plugin-owned block, checked for PHP syntax errors before writing, then read back and verified. If verification fails, the plugin attempts to restore the original content.
 
 Normal enable, disable, and automatic-shutoff operations use a protected marker. If the requested configuration does not take effect, the marker is removed and logging is not reported as enabled.
 
@@ -58,6 +58,16 @@ No. The managed configuration keeps `WP_DEBUG_DISPLAY` disabled.
 = How are large logs handled? =
 
 The viewer reads only the final 512 KB and displays no more than 1,500 lines. Downloads are streamed in small chunks. Logs larger than 10 MB can be moved into one protected previous-log archive.
+
+= My site runs on Nginx. Is the log protected? =
+
+Nginx ignores the `.htaccess` and `web.config` files. The log still has a long random filename that is shown only to administrators, but it is safer to block the folder completely. Ask your host to add this rule to the server configuration, adjusting the path if your uploads folder is elsewhere:
+
+`location ^~ /wp-content/uploads/w3netlab-debug-log-console/ { deny all; }`
+
+= Should I deactivate the plugin before removing its files by FTP? =
+
+Yes. Disable logging or deactivate the plugin first. If only the plugin folder is removed, nothing is left to switch logging off at the chosen time.
 
 = Why might the enable button be unavailable? =
 
@@ -83,6 +93,26 @@ No. Logs and settings stay on the WordPress installation.
 
 == Changelog ==
 
+= 1.1.0 =
+
+* Fixed: PHP warnings that could appear on the website when `WP_DEBUG` was already set with `const` or in an included file.
+* Fixed: changes to `wp-config.php` are checked for PHP syntax errors before they are written, and commented-out code is no longer mistaken for real code.
+* Fixed: log lines with some non-English letters or invalid characters were split or shown empty.
+* Fixed: a log with one very long last line was reported as empty.
+* Fixed: the "Frontend display" card showed "Visible" on sites where errors were hidden.
+* Fixed: entries were sometimes given the wrong severity because of words inside the message.
+* Fixed: deleting the plugin now also removes older log files left in its storage folder.
+* Improved: debug settings with a comment on the same line can now be preserved and restored.
+* Improved: no extra database query on visitors' requests while logging is off.
+* Improved: screen reader labels, number contrast, and plural forms in translations.
+* Tested with WordPress 7.2.
+
 = 1.0.0 - 2026-07-31 =
 
 * Initial release.
+
+== Upgrade Notice ==
+
+= 1.1.0 =
+
+Safer wp-config.php changes, correct display of non-English log text, and WordPress 7.2 compatibility.

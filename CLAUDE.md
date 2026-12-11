@@ -22,3 +22,11 @@ A live WordPress.org plugin with real users. Updates must not break existing sit
   uploads storage folder.
 - The version number is in three places: the plugin header, `WDLC_VERSION`, and
   `Stable tag` in `readme.txt`.
+
+## Checks before a pull request
+
+`composer lint`, `npm test` and `npm run test:e2e` (after `npm run env:start`, port 8896).
+Never uninstall the plugin on the local site without `--skip-delete`: its folder there is
+this repository, so a normal uninstall deletes the source files.
+
+Plans and open decisions: `docs/improvement-plan.md`. Release steps: `docs/release.md`.

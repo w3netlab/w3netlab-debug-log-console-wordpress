@@ -1,6 +1,8 @@
 ( function () {
 	'use strict';
 
+	const { _n, sprintf } = window.wp.i18n;
+
 	function ready( callback ) {
 		if ( document.readyState !== 'loading' ) {
 			callback();
@@ -58,12 +60,12 @@
 				}
 			} );
 
-			if ( count && window.wdlcAdmin ) {
-				const template = 1 === visible
-					? window.wdlcAdmin.visibleLineSingular
-					: window.wdlcAdmin.visibleLinePlural;
-
-				count.textContent = template.replace( '%d', visible );
+			if ( count ) {
+				count.textContent = sprintf(
+					/* translators: %d: number of visible debug log lines. */
+					_n( '%d visible line', '%d visible lines', visible, 'w3netlab-debug-log-console' ),
+					visible
+				);
 			}
 		}
 
