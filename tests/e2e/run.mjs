@@ -27,7 +27,22 @@ const cli = server.replace( /-wordpress-1$/, '-cli-1' );
 const shell = ( command, input ) => docker( [ 'exec', '-i', server, 'sh', '-c', command ], input );
 const wp = ( ...args ) => docker( [ 'exec', cli, 'wp', ...args ] ).trim();
 const readConfig = () => shell( `cat ${ CONFIG }` );
-const writeConfig = ( contents ) => shell( `cat > ${ CONFIG }`, contents );
+const EXTRA = '/var/www/html/wp-config-extra.php';
+const CACHE_HELPER = '/var/www/html/wdlc-cache.php';
+
+// PHP may serve the old file for some seconds after it was changed from outside (OPcache).
+// The plugin clears that cache for its own changes, so the test must do it for its changes.
+function writeFile( path, contents ) {
+	shell( `cat > ${ path }`, contents );
+	shell( `cat > ${ CACHE_HELPER }`, `<?php foreach ( array( '${ CONFIG }', '${ EXTRA }' ) as $file ) { if ( function_exists( 'opcache_invalidate' ) ) { opcache_invalidate( $file, true ); } } echo 'cleared';` );
+	const result = shell( `curl -s http://localhost/wdlc-cache.php; rm -f ${ CACHE_HELPER }` );
+
+	if ( result !== 'cleared' ) {
+		throw new Error( 'Could not clear the PHP file cache: ' + result.slice( 0, 200 ) );
+	}
+}
+
+const writeConfig = ( contents ) => writeFile( CONFIG, contents );
 
 let cookies = new Map();
 
@@ -149,10 +164,10 @@ try {
 
 	await enable();
 	shell( `printf '2026-12-01T00:00:00+00:00\\nexpires:%s\\n' $(( $(date +%s) - 5 )) > ${ STORAGE }/.wdlc-debug-enabled` );
-	shell( `cat > /var/www/html/wdlc-error.php`, '<?php define( "SHORTINIT", true ); require "wp-load.php"; echo WP_DEBUG ? "on" : "off";' );
-	result = await request( '/wdlc-error.php' );
+	shell( `cat > /var/www/html/wdlc-state.php`, '<?php define( "SHORTINIT", true ); require "wp-load.php"; echo WP_DEBUG ? "on" : "off";' );
+	result = await request( '/wdlc-state.php' );
 	check( 'the end time works without the plugin', result.text === 'off', result.text );
-	shell( 'rm -f /var/www/html/wdlc-error.php' );
+	shell( 'rm -f /var/www/html/wdlc-state.php' );
 	check( 'the page then says logging is off', ! ( await isLogging() ) );
 
 	console.log( '\nLogging without an end time' );
@@ -192,7 +207,7 @@ try {
 	check( 'and off', ! ( await isLogging() ) );
 
 	console.log( '\nDifferent wp-config.php files' );
-	shell( 'cat > /var/www/html/wp-config-extra.php', "<?php\ndefine( 'WP_DEBUG', false );\n" );
+	writeFile( EXTRA, "<?php\ndefine( 'WP_DEBUG', false );\n" );
 
 	for ( const [ name, line, works ] of [
 		[ 'comment after the setting', "define( 'WP_DEBUG', false ); // off", true ],
@@ -214,7 +229,8 @@ try {
 	reset( withDebug( '' ) );
 	wp( 'eval', "WDLC_Log_Manager::prepare_storage();" );
 	const hostBlock = wp( 'eval', "echo WDLC_Config_Manager::get_host_configuration_block( WDLC_Log_Manager::get_log_path() );" );
-	shell( `chmod -R 777 ${ STORAGE }; cat > /var/www/html/wp-config-extra.php`, '<?php\n' + hostBlock + '\n' );
+	shell( `chmod -R 777 ${ STORAGE }` );
+	writeFile( EXTRA, '<?php\n' + hostBlock + '\n' );
 	const hostConfig = withDebug( "require __DIR__ . '/wp-config-extra.php';" );
 
 	for ( const mode of [ '444', '644' ] ) {
@@ -275,7 +291,7 @@ try {
 } finally {
 	shell( `chmod 644 ${ CONFIG }` );
 	writeConfig( original );
-	shell( 'rm -f /var/www/html/wp-config-extra.php /var/www/html/wdlc-error.php' );
+	shell( 'rm -f /var/www/html/wp-config-extra.php /var/www/html/wdlc-error.php /var/www/html/wdlc-state.php' );
 	wp( 'plugin', 'activate', SLUG );
 }
 
