@@ -35,6 +35,11 @@
 	</rule>
 	<rule ref="PHPCompatibilityWP"/>
 
+	<!-- Tests create and check files directly. -->
+	<rule ref="WordPress.WP.AlternativeFunctions">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
 	<rule ref="WordPress.WP.I18n">
 		<properties>
 			<property name="text_domain" type="array">

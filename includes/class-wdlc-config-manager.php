@@ -23,6 +23,7 @@ final class WDLC_Config_Manager {
 	const PRESERVED_BEGIN_PREFIX   = '/* BEGIN WDLC PRESERVED DEBUG DEFINITION ';
 	const PRESERVED_SOURCE_PREFIX  = '/* WDLC PRESERVED SOURCE ';
 	const PRESERVED_END_PREFIX     = '/* END WDLC PRESERVED DEBUG DEFINITION ';
+	const DEBUG_CONSTANTS          = array( 'WP_DEBUG', 'WP_DEBUG_LOG', 'WP_DEBUG_DISPLAY' );
 
 	/**
 	 * Locate the wp-config.php file WordPress is using.
@@ -36,9 +37,11 @@ final class WDLC_Config_Manager {
 			return $root_config;
 		}
 
-		$parent_config = dirname( untrailingslashit( ABSPATH ) ) . '/wp-config.php';
+		$parent_directory = dirname( untrailingslashit( ABSPATH ) );
+		$parent_config    = $parent_directory . '/wp-config.php';
 
-		if ( file_exists( $parent_config ) ) {
+		// WordPress ignores a parent wp-config.php that belongs to another installation.
+		if ( file_exists( $parent_config ) && ! file_exists( $parent_directory . '/wp-settings.php' ) ) {
 			return $parent_config;
 		}
 
@@ -376,6 +379,9 @@ final class WDLC_Config_Manager {
 	/**
 	 * Build the managed configuration block.
 	 *
+	 * Each WordPress constant is defined only when it is still free. Otherwise PHP
+	 * would print a warning on every page of a site that sets it somewhere else.
+	 *
 	 * @param string $log_path    Absolute log path.
 	 * @param string $marker_path Absolute debug-state marker path.
 	 * @return string
@@ -391,9 +397,15 @@ final class WDLC_Config_Manager {
 			. "define( '" . self::CONFIGURED_PATH_CONSTANT . "', " . $exported_log_path . " );\n"
 			. "define( '" . self::MARKER_PATH_CONSTANT . "', " . $exported_marker_path . " );\n"
 			. '$wdlc_debug_enabled = is_file( ' . self::MARKER_PATH_CONSTANT . " );\n"
-			. "define( 'WP_DEBUG', \$wdlc_debug_enabled );\n"
-			. "define( 'WP_DEBUG_LOG', \$wdlc_debug_enabled ? " . self::CONFIGURED_PATH_CONSTANT . " : false );\n"
-			. "define( 'WP_DEBUG_DISPLAY', false );\n"
+			. "if ( ! defined( 'WP_DEBUG' ) ) {\n"
+			. "\tdefine( 'WP_DEBUG', \$wdlc_debug_enabled );\n"
+			. "}\n"
+			. "if ( ! defined( 'WP_DEBUG_LOG' ) ) {\n"
+			. "\tdefine( 'WP_DEBUG_LOG', \$wdlc_debug_enabled ? " . self::CONFIGURED_PATH_CONSTANT . " : false );\n"
+			. "}\n"
+			. "if ( ! defined( 'WP_DEBUG_DISPLAY' ) ) {\n"
+			. "\tdefine( 'WP_DEBUG_DISPLAY', false );\n"
+			. "}\n"
 			. "unset( \$wdlc_debug_enabled );\n"
 			. self::END_MARKER;
 	}
@@ -491,11 +503,7 @@ final class WDLC_Config_Manager {
 			'/^[ \t]*require_once\s+ABSPATH\s*\.\s*([\'"])\/?wp-settings\.php\1\s*;/mi',
 		);
 
-		foreach ( $patterns as $pattern ) {
-			if ( preg_match( $pattern, $contents, $matches, PREG_OFFSET_CAPTURE ) ) {
-				$anchors[] = $matches[0][1];
-			}
-		}
+		$anchors = array_merge( $anchors, self::find_code_anchors( $contents, $patterns ) );
 
 		if ( empty( $anchors ) ) {
 			return new WP_Error(
@@ -516,6 +524,45 @@ final class WDLC_Config_Manager {
 			. str_replace( "\n", $line_ending, $block )
 			. $line_ending
 			. $after;
+	}
+
+	/**
+	 * Find the first place each pattern matches real code.
+	 *
+	 * A match inside a longer comment or a string is ignored, because text
+	 * inserted there would break the configuration file.
+	 *
+	 * @param string $contents Configuration contents.
+	 * @param array  $patterns Regular expressions that match from the start of a line.
+	 * @return array Byte offsets.
+	 */
+	private static function find_code_anchors( $contents, $patterns ) {
+		$token_starts = array();
+		$offset       = 0;
+
+		foreach ( token_get_all( $contents ) as $token ) {
+			$token_starts[ $offset ] = true;
+			$offset                 += strlen( is_array( $token ) ? $token[1] : $token );
+		}
+
+		$anchors = array();
+
+		foreach ( $patterns as $pattern ) {
+			if ( ! preg_match_all( $pattern, $contents, $matches, PREG_OFFSET_CAPTURE ) ) {
+				continue;
+			}
+
+			foreach ( $matches[0] as $match ) {
+				$code_offset = $match[1] + strspn( $match[0], " \t" );
+
+				if ( isset( $token_starts[ $code_offset ] ) ) {
+					$anchors[] = $match[1];
+					break;
+				}
+			}
+		}
+
+		return $anchors;
 	}
 
 	/**
@@ -673,6 +720,11 @@ final class WDLC_Config_Manager {
 		for ( $index = 0; $index < $count; $index++ ) {
 			$token = $tokens[ $index ];
 
+			if ( is_array( $token ) && T_CONST === $token[0] && 0 === $brace_depths[ $index ] ) {
+				$definitions = array_merge( $definitions, self::find_const_debug_definitions( $tokens, $index ) );
+				continue;
+			}
+
 			if (
 				! is_array( $token )
 				|| ! preg_match( '/(?:^|\\\\)define$/i', $token[1] )
@@ -698,21 +750,11 @@ final class WDLC_Config_Manager {
 
 			$constant = strtoupper( trim( $tokens[ $name_index ][1], "'\"" ) );
 
-			if ( ! in_array( $constant, array( 'WP_DEBUG', 'WP_DEBUG_LOG', 'WP_DEBUG_DISPLAY' ), true ) ) {
+			if ( ! in_array( $constant, self::DEBUG_CONSTANTS, true ) ) {
 				continue;
 			}
 
-			$detail = array(
-				'name'          => $constant,
-				'display_value' => __( 'Unsupported value or syntax', 'w3netlab-debug-log-console' ),
-				'safe'          => false,
-				'type'          => 'unsupported',
-				'start'         => 0,
-				'length'        => 0,
-				'source'        => '',
-				'guard_start'   => 0,
-				'guard_length'  => 0,
-			);
+			$detail = self::unsupported_definition( $constant );
 
 			$previous_index = self::previous_significant_token_index( $tokens, $index - 1 );
 
@@ -800,14 +842,13 @@ final class WDLC_Config_Manager {
 			$line_start = self::line_start_offset( $contents, $statement_start );
 			$line_end   = self::line_end_offset( $contents, $statement_end );
 			$before     = substr( $contents, $line_start, $statement_start - $line_start );
-			$after      = substr( $contents, $statement_end, $line_end - $statement_end );
 			$source     = substr( $contents, $line_start, $line_end - $line_start );
 
 			if (
 				0 !== $brace_depths[ $index ]
 				||
 				'' !== trim( $before )
-				|| '' !== trim( $after )
+				|| ! self::is_rest_of_line_comment( $tokens, $offsets, $semi_index, $line_end )
 				|| false !== strpos( $source, '<?' )
 				|| false !== strpos( $source, '?>' )
 			) {
@@ -856,6 +897,90 @@ final class WDLC_Config_Manager {
 			'guarded_definitions'  => $guarded,
 			'resolvable'           => ! empty( $external ) && ! in_array( false, wp_list_pluck( $external, 'safe' ), true ),
 		);
+	}
+
+	/**
+	 * Describe a debug definition that must not be changed automatically.
+	 *
+	 * @param string $constant Debug constant name.
+	 * @return array
+	 */
+	private static function unsupported_definition( $constant ) {
+		return array(
+			'name'          => $constant,
+			'display_value' => __( 'Unsupported value or syntax', 'w3netlab-debug-log-console' ),
+			'safe'          => false,
+			'type'          => 'unsupported',
+			'start'         => 0,
+			'length'        => 0,
+			'source'        => '',
+			'guard_start'   => 0,
+			'guard_length'  => 0,
+		);
+	}
+
+	/**
+	 * Find debug constants set by one top-level const statement.
+	 *
+	 * @param array $tokens      PHP tokens.
+	 * @param int   $const_index Index of the const keyword.
+	 * @return array
+	 */
+	private static function find_const_debug_definitions( $tokens, $const_index ) {
+		$definitions = array();
+		$count       = count( $tokens );
+
+		for ( $index = $const_index + 1; $index < $count && ';' !== $tokens[ $index ]; $index++ ) {
+			if (
+				! is_array( $tokens[ $index ] )
+				|| T_STRING !== $tokens[ $index ][0]
+				|| ! in_array( $tokens[ $index ][1], self::DEBUG_CONSTANTS, true )
+			) {
+				continue;
+			}
+
+			$next_index = self::next_significant_token_index( $tokens, $index + 1 );
+
+			if ( null !== $next_index && '=' === $tokens[ $next_index ] ) {
+				$definitions[] = self::unsupported_definition( $tokens[ $index ][1] );
+			}
+		}
+
+		return $definitions;
+	}
+
+	/**
+	 * Whether only spaces and comments follow a statement on its own line.
+	 *
+	 * @param array $tokens     PHP tokens.
+	 * @param array $offsets    Token byte offsets.
+	 * @param int   $semi_index Index of the statement semicolon.
+	 * @param int   $line_end   Offset where the line ends.
+	 * @return bool
+	 */
+	private static function is_rest_of_line_comment( $tokens, $offsets, $semi_index, $line_end ) {
+		$count = count( $tokens );
+
+		for ( $index = $semi_index + 1; $index < $count && $offsets[ $index ] < $line_end; $index++ ) {
+			$token = $tokens[ $index ];
+
+			if ( ! is_array( $token ) ) {
+				return false;
+			}
+
+			if ( T_WHITESPACE === $token[0] ) {
+				continue;
+			}
+
+			if (
+				! in_array( $token[0], array( T_COMMENT, T_DOC_COMMENT ), true )
+				|| $offsets[ $index ] + strlen( rtrim( $token[1], "\r\n" ) ) > $line_end
+			) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -1005,7 +1130,8 @@ final class WDLC_Config_Manager {
 	private static function build_preserved_definition_block( $constant, $source, $line_ending ) {
 		$encoded = wp_json_encode( $source );
 
-		if ( false === $encoded ) {
+		// Text that is not valid UTF-8 is changed by the encoder, so it could not be restored exactly.
+		if ( false === $encoded || json_decode( $encoded ) !== $source ) {
 			return new WP_Error(
 				'wdlc_preserved_definition_encode_failed',
 				__( 'A manual debug definition could not be encoded safely for exact restoration. No changes were made.', 'w3netlab-debug-log-console' )
@@ -1275,11 +1401,8 @@ final class WDLC_Config_Manager {
 			'/^[ \t]*require_once\s+ABSPATH\s*\.\s*([\'"])\/?wp-settings\.php\1\s*;/mi',
 		);
 
-		foreach ( $patterns as $pattern ) {
-			if (
-				preg_match( $pattern, $contents, $match, PREG_OFFSET_CAPTURE )
-				&& $block_start >= $match[0][1]
-			) {
+		foreach ( self::find_code_anchors( $contents, $patterns ) as $anchor ) {
+			if ( $block_start >= $anchor ) {
 				return false;
 			}
 		}
@@ -1578,6 +1701,13 @@ final class WDLC_Config_Manager {
 			);
 		}
 
+		if ( self::has_valid_syntax( $expected_original ) && ! self::has_valid_syntax( $contents ) ) {
+			return new WP_Error(
+				'wdlc_config_syntax_invalid',
+				__( 'The updated wp-config.php would contain a PHP syntax error, so no changes were written. Contact your hosting provider or site administrator for assistance.', 'w3netlab-debug-log-console' )
+			);
+		}
+
 		if ( is_link( $path ) || ! is_file( $path ) ) {
 			return new WP_Error(
 				'wdlc_config_file_invalid',
@@ -1684,6 +1814,22 @@ final class WDLC_Config_Manager {
 
 		if ( function_exists( 'opcache_invalidate' ) ) {
 			@opcache_invalidate( $path, true );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether PHP can parse the contents. The code is not executed.
+	 *
+	 * @param string $contents PHP file contents.
+	 * @return bool
+	 */
+	private static function has_valid_syntax( $contents ) {
+		try {
+			token_get_all( $contents, TOKEN_PARSE );
+		} catch ( ParseError $error ) {
+			return false;
 		}
 
 		return true;

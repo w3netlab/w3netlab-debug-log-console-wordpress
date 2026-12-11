@@ -437,23 +437,19 @@ final class WDLC_Log_Manager {
 		if ( $start > 0 ) {
 			fseek( $handle, $start );
 			fgets( $handle );
-		}
 
-		$contents = '';
-
-		while ( ! feof( $handle ) && strlen( $contents ) < self::MAX_BYTES ) {
-			$chunk = fread( $handle, min( 8192, self::MAX_BYTES - strlen( $contents ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Bounded tail-reading prevents large-log memory exhaustion.
-
-			if ( false === $chunk ) {
-				break;
+			// One line can be longer than the whole limit. Show its end instead of nothing.
+			if ( ftell( $handle ) >= $size ) {
+				fseek( $handle, $start );
 			}
-
-			$contents .= $chunk;
 		}
+
+		$contents = (string) stream_get_contents( $handle, self::MAX_BYTES );
 
 		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the bounded tail-reading stream.
 
-		$lines = preg_split( '/\R/', rtrim( $contents, "\r\n" ) );
+		// Not \R: without the u modifier it also splits inside some UTF-8 letters.
+		$lines = preg_split( '/\r\n|\n|\r/', rtrim( $contents, "\r\n" ) );
 		$lines = is_array( $lines ) && array( '' ) !== $lines ? $lines : array();
 
 		if ( count( $lines ) > self::MAX_LINES ) {
@@ -461,12 +457,38 @@ final class WDLC_Log_Manager {
 			$truncated = true;
 		}
 
+		$lines = array_map( array( __CLASS__, 'make_line_displayable' ), $lines );
+
 		return array(
 			'lines'     => $lines,
 			'truncated' => $truncated,
 			'size'      => $size,
 			'modified'  => filemtime( $path ),
 		);
+	}
+
+	/**
+	 * Replace invalid UTF-8 bytes, because esc_html() returns nothing for them.
+	 *
+	 * The log file itself is never changed.
+	 *
+	 * @param string $line Log line.
+	 * @return string
+	 */
+	private static function make_line_displayable( $line ) {
+		if ( 1 === preg_match( '//u', $line ) || ! in_array( strtolower( get_option( 'blog_charset' ) ), array( 'utf-8', 'utf8' ), true ) ) {
+			return $line;
+		}
+
+		if ( function_exists( 'wp_scrub_utf8' ) ) {
+			return wp_scrub_utf8( $line );
+		}
+
+		if ( function_exists( 'mb_convert_encoding' ) ) {
+			return mb_convert_encoding( $line, 'UTF-8', 'UTF-8' );
+		}
+
+		return preg_replace( '/[^\x09\x20-\x7E]/', '?', $line );
 	}
 
 	/**
@@ -658,6 +680,21 @@ final class WDLC_Log_Manager {
 	public static function detect_level( $line ) {
 		$line = strtolower( $line );
 
+		// Trust the label PHP writes, not words inside the message.
+		if ( preg_match( '/^(?:\[[^\]]*\]\s*)?php\s+([a-z ]+?):/', $line, $matches ) ) {
+			$label = $matches[1];
+
+			if ( preg_match( '/fatal|parse|core error|compile error/', $label ) ) {
+				return 'fatal';
+			}
+
+			foreach ( array( 'warning', 'deprecated', 'notice' ) as $level ) {
+				if ( false !== strpos( $label, $level ) ) {
+					return $level;
+				}
+			}
+		}
+
 		if ( false !== strpos( $line, 'fatal error' ) || false !== strpos( $line, 'parse error' ) ) {
 			return 'fatal';
 		}
@@ -705,7 +742,9 @@ final class WDLC_Log_Manager {
 			$errors[] = __( 'The protected previous-log archive could not be deleted.', 'w3netlab-debug-log-console' );
 		}
 
-		if ( $directory ) {
+		if ( $directory && ! self::delete_remaining_logs( $directory ) ) {
+			$errors[] = __( 'At least one older protected log file could not be deleted.', 'w3netlab-debug-log-console' );
+		} elseif ( $directory ) {
 			foreach ( array( 'index.php', '.htaccess', 'web.config' ) as $filename ) {
 				$protection_path = trailingslashit( $directory ) . $filename;
 
@@ -732,6 +771,35 @@ final class WDLC_Log_Manager {
 		return empty( $errors )
 			? true
 			: new WP_Error( 'wdlc_storage_remove_failed', implode( ' ', $errors ) );
+	}
+
+	/**
+	 * Delete logs left behind when an earlier log path was replaced.
+	 *
+	 * @param string $directory Validated plugin storage directory.
+	 * @return bool False when a log is still there and needs the protection files.
+	 */
+	private static function delete_remaining_logs( $directory ) {
+		if ( ! is_dir( $directory ) || is_link( $directory ) ) {
+			return true;
+		}
+
+		$filenames = scandir( $directory );
+		$complete  = is_array( $filenames );
+
+		foreach ( $complete ? $filenames : array() as $filename ) {
+			if ( ! preg_match( '/^debug-[a-z0-9]{24}(?:-previous)?\.log$/', $filename ) ) {
+				continue;
+			}
+
+			$path = trailingslashit( $directory ) . $filename;
+
+			if ( is_link( $path ) || ! is_file( $path ) || ! @unlink( $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Deletes only regular files with the plugin's own log filename pattern during uninstall.
+				$complete = false;
+			}
+		}
+
+		return $complete;
 	}
 
 	/**

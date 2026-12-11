@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       W3NetLab Debug Log Console
  * Description:       Temporarily enable hidden debug logging, auto-disable it, and inspect complete log entries from the dashboard.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            W3NetLab
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WDLC_VERSION', '1.0.0' );
+define( 'WDLC_VERSION', '1.1.0' );
 define( 'WDLC_FILE', __FILE__ );
 define( 'WDLC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WDLC_URL', plugin_dir_url( __FILE__ ) );
@@ -103,6 +103,11 @@ final class WDLC_Plugin {
 	 * @return void
 	 */
 	public static function maybe_enforce_expiration() {
+		// Visitors' requests need no database query while nothing is being logged.
+		if ( ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) && ! is_admin() && ! wp_doing_cron() ) {
+			return;
+		}
+
 		$expires_at = self::get_auto_disable_at();
 
 		if ( $expires_at <= 0 || $expires_at > time() ) {

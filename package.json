@@ -4,10 +4,12 @@
 	"description": "Development tools for the W3NetLab Debug Log Console plugin.",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
+		"build": "node bin/build.mjs",
 		"env": "wp-env",
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
-		"test": "wp-env run tests-cli --env-cwd=wp-content/plugins/w3netlab-debug-log-console vendor/bin/phpunit"
+		"test": "wp-env run tests-cli --env-cwd=wp-content/plugins/w3netlab-debug-log-console vendor/bin/phpunit",
+		"test:e2e": "node tests/e2e/run.mjs"
 	},
 	"devDependencies": {
 		"@wordpress/env": "^12.3.0"

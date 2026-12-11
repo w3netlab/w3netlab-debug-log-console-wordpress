@@ -157,21 +157,12 @@ final class WDLC_Admin {
 		wp_enqueue_script(
 			'wdlc-admin',
 			WDLC_URL . 'assets/js/admin.js',
-			array(),
+			array( 'wp-i18n' ),
 			WDLC_VERSION,
 			true
 		);
 
-		wp_localize_script(
-			'wdlc-admin',
-			'wdlcAdmin',
-			array(
-				/* translators: %d: number of visible debug log lines. */
-				'visibleLineSingular' => __( '%d visible line', 'w3netlab-debug-log-console' ),
-				/* translators: %d: number of visible debug log lines. */
-				'visibleLinePlural'   => __( '%d visible lines', 'w3netlab-debug-log-console' ),
-			)
-		);
+		wp_set_script_translations( 'wdlc-admin', 'w3netlab-debug-log-console' );
 	}
 
 	/**
@@ -188,7 +179,7 @@ final class WDLC_Admin {
 		$log_path            = WDLC_Log_Manager::get_log_path();
 		$log_result          = WDLC_Log_Manager::read_tail();
 		$runtime_on          = defined( 'WP_DEBUG' ) && WP_DEBUG;
-		$display_off         = ! defined( 'WP_DEBUG_DISPLAY' ) || ! WP_DEBUG_DISPLAY;
+		$display_off         = ! self::are_errors_displayed();
 		$expires_at          = WDLC_Plugin::get_auto_disable_at();
 		$remaining           = max( 0, $expires_at - time() );
 		$shutoff_error       = WDLC_Plugin::get_auto_disable_error();
@@ -568,14 +559,14 @@ final class WDLC_Admin {
 							<option value="other"><?php esc_html_e( 'Other', 'w3netlab-debug-log-console' ); ?></option>
 						</select>
 					</label>
-					<span id="wdlc-visible-count" class="wdlc-visible-count"></span>
+					<span id="wdlc-visible-count" class="wdlc-visible-count" role="status"></span>
 				</div>
 
 				<?php if ( $log_error ) : ?>
 					<div class="notice notice-error inline"><p><?php echo esc_html( $log_error ); ?></p></div>
 				<?php elseif ( empty( $log_result['lines'] ) ) : ?>
 					<div class="wdlc-empty-log">
-						<span class="dashicons dashicons-yes-alt"></span>
+						<span class="dashicons dashicons-yes-alt" aria-hidden="true"></span>
 						<p><?php esc_html_e( 'The log is empty. That is usually good news.', 'w3netlab-debug-log-console' ); ?></p>
 					</div>
 				<?php else : ?>
@@ -595,7 +586,7 @@ final class WDLC_Admin {
 						</div>
 					<?php endif; ?>
 
-					<div class="wdlc-log-viewer" id="wdlc-log-viewer" tabindex="0">
+					<div class="wdlc-log-viewer" id="wdlc-log-viewer" tabindex="0" role="region" aria-label="<?php esc_attr_e( 'Log entries', 'w3netlab-debug-log-console' ); ?>" dir="ltr">
 						<?php foreach ( $log_entries as $entry ) : ?>
 							<div class="wdlc-log-entry" data-level="<?php echo esc_attr( $entry['level'] ); ?>">
 								<?php foreach ( $entry['lines'] as $line ) : ?>
@@ -622,6 +613,20 @@ final class WDLC_Admin {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether PHP currently prints errors on the page.
+	 *
+	 * WordPress defaults WP_DEBUG_DISPLAY to true but applies it only while WP_DEBUG
+	 * is on, so the effective PHP setting is the reliable source.
+	 *
+	 * @return bool
+	 */
+	private static function are_errors_displayed() {
+		$display = strtolower( trim( (string) ini_get( 'display_errors' ) ) );
+
+		return ! in_array( $display, array( '', '0', 'off', 'no', 'false', 'stderr' ), true );
 	}
 
 	/**
@@ -771,7 +776,7 @@ final class WDLC_Admin {
 						<li><?php esc_html_e( 'Ask the provider to resolve conflicting debug definitions and install the block before WordPress loads.', 'w3netlab-debug-log-console' ); ?></li>
 						<li><?php esc_html_e( 'After the provider confirms completion, reload this page and enable debug logging.', 'w3netlab-debug-log-console' ); ?></li>
 					</ol>
-					<textarea class="large-text code wdlc-host-code" rows="9" readonly spellcheck="false"><?php echo esc_textarea( $host_block ); ?></textarea>
+					<textarea class="large-text code wdlc-host-code" rows="15" readonly spellcheck="false" dir="ltr" aria-label="<?php esc_attr_e( 'Generated configuration block', 'w3netlab-debug-log-console' ); ?>"><?php echo esc_textarea( $host_block ); ?></textarea>
 					<p class="description"><?php esc_html_e( 'The block is intended for the hosting provider and remains controlled by the protected debug marker.', 'w3netlab-debug-log-console' ); ?></p>
 				<?php endif; ?>
 			<?php endif; ?>
