@@ -13,6 +13,7 @@ hidden from visitors, and shows the log in the dashboard.
 | `w3netlab-debug-log-console.php` | Main plugin file: activation, automatic shutoff |
 | `includes/class-wdlc-config-manager.php` | Reads and safely edits `wp-config.php` |
 | `includes/class-wdlc-log-manager.php` | Log file storage, reading, clearing, rotating |
+| `includes/class-wdlc-log-cleaner.php` | Optional daily deletion of old logs |
 | `includes/class-wdlc-admin.php` | Dashboard page and its actions |
 | `uninstall.php` | Clean-up when the plugin is deleted |
 | `readme.txt` | The text of the WordPress.org page |

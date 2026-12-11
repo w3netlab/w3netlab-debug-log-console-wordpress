@@ -61,6 +61,10 @@ final class WDLC_Config_Manager {
 			'exists'                        => false !== $path,
 			'readable'                      => false,
 			'writable'                      => false,
+			'file_mods_allowed'             => wp_is_file_mod_allowed( 'wdlc_edit_wp_config' ),
+			'setup_allowed'                 => false,
+			'self_ending'                   => false,
+			'only_default_definition'       => false,
 			'managed'                       => false,
 			'managed_enabled'               => false,
 			'marker_enabled'                => false,
@@ -89,6 +93,9 @@ final class WDLC_Config_Manager {
 		$status['readable'] = is_readable( $path );
 		$status['writable'] = wp_is_writable( $path );
 
+		// Respect DISALLOW_FILE_MODS for setup. Removing the plugin's own block stays possible.
+		$status['setup_allowed'] = $status['writable'] && $status['file_mods_allowed'];
+
 		if ( ! $status['readable'] ) {
 			return self::apply_runtime_configuration_status( $status );
 		}
@@ -102,6 +109,7 @@ final class WDLC_Config_Manager {
 		$block                            = self::get_managed_block( $contents );
 		$status['managed']                = '' !== $block;
 		$status['legacy_managed']         = $status['managed'] && false === strpos( $block, '$wdlc_debug_enabled' );
+		$status['self_ending']            = false !== strpos( $block, '$wdlc_debug_expires' );
 		$status['configured_log_path']    = self::extract_configured_log_path_from_block( $block );
 		$status['configured_marker_path'] = self::extract_marker_path_from_block( $block );
 		$status['marker_enabled']         = WDLC_Log_Manager::is_debug_enabled();
@@ -124,9 +132,14 @@ final class WDLC_Config_Manager {
 		$status['guarded_definitions']         = $analysis['guarded_definitions'];
 		$status['conflicts_resolvable']        = ! empty( $analysis['names'] )
 			&& $analysis['resolvable']
-			&& $status['writable']
+			&& $status['setup_allowed']
 			&& empty( $status['preserved_configuration_error'] )
 			&& ! array_intersect( $analysis['names'], wp_list_pluck( $preserved, 'name' ) );
+
+		// The setting every new WordPress site has.
+		$status['only_default_definition'] = $status['conflicts_resolvable']
+			&& array( 'WP_DEBUG' ) === $analysis['names']
+			&& 'false' === $analysis['external_definitions'][0]['display_value'];
 
 		$status['managed_position_valid'] = self::is_managed_block_position_valid(
 			$contents,
@@ -167,9 +180,10 @@ final class WDLC_Config_Manager {
 	 * @param bool   $enabled           Whether debugging should be enabled.
 	 * @param string $log_path          Absolute log path when enabling.
 	 * @param bool   $resolve_conflicts Whether to preserve supported manual definitions.
+	 * @param int    $expires_at        UTC Unix timestamp when logging ends, or zero for no end.
 	 * @return true|WP_Error
 	 */
-	public static function set_enabled( $enabled, $log_path = '', $resolve_conflicts = false ) {
+	public static function set_enabled( $enabled, $log_path = '', $resolve_conflicts = false, $expires_at = 0 ) {
 		if ( ! $enabled ) {
 			$marker_result = WDLC_Log_Manager::set_debug_enabled( false );
 
@@ -212,7 +226,18 @@ final class WDLC_Config_Manager {
 			&& wp_normalize_path( $log_path ) === $status['configured_log_path']
 			&& wp_normalize_path( $marker_path ) === $status['configured_marker_path']
 		) {
-			return WDLC_Log_Manager::set_debug_enabled( true );
+			$upgrade_result = self::upgrade_managed_block( $status, $log_path, $marker_path );
+
+			return is_wp_error( $upgrade_result )
+				? $upgrade_result
+				: WDLC_Log_Manager::set_debug_enabled( true, $expires_at );
+		}
+
+		if ( empty( $status['file_mods_allowed'] ) ) {
+			return new WP_Error(
+				'wdlc_file_mods_not_allowed',
+				__( 'This site does not allow file changes from the dashboard (DISALLOW_FILE_MODS), so wp-config.php was not changed.', 'w3netlab-debug-log-console' )
+			);
 		}
 
 		$path = self::get_config_path();
@@ -294,7 +319,7 @@ final class WDLC_Config_Manager {
 			}
 		}
 
-		$marker_result = WDLC_Log_Manager::set_debug_enabled( true );
+		$marker_result = WDLC_Log_Manager::set_debug_enabled( true, $expires_at );
 
 		if ( is_wp_error( $marker_result ) && $updated !== $original ) {
 			WDLC_Log_Manager::set_debug_enabled( false );
@@ -314,6 +339,40 @@ final class WDLC_Config_Manager {
 		}
 
 		return $marker_result;
+	}
+
+	/**
+	 * Replace a working block from an older version with the current one.
+	 *
+	 * The older block keeps working, so a file that cannot be changed is not an error.
+	 *
+	 * @param array  $status      Current configuration status.
+	 * @param string $log_path    Absolute log path.
+	 * @param string $marker_path Absolute debug-state marker path.
+	 * @return true|WP_Error Error only when the file could not be put back after a failed write.
+	 */
+	private static function upgrade_managed_block( $status, $log_path, $marker_path ) {
+		if ( $status['self_ending'] || $status['host_configuration'] || ! $status['setup_allowed'] ) {
+			return true;
+		}
+
+		$path     = self::get_config_path();
+		$original = $path ? self::read_config( $path ) : false;
+
+		if ( ! is_string( $original ) ) {
+			return true;
+		}
+
+		$old_block = self::get_managed_block( $original );
+		$new_block = str_replace( "\n", self::detect_line_ending( $original ), self::build_managed_block( $log_path, $marker_path ) );
+
+		if ( '' === $old_block || 1 !== substr_count( $original, $old_block ) ) {
+			return true;
+		}
+
+		$result = self::write_config( $path, str_replace( $old_block, $new_block, $original ), $original );
+
+		return is_wp_error( $result ) && self::read_config( $path ) !== $original ? $result : true;
 	}
 
 	/**
@@ -382,6 +441,9 @@ final class WDLC_Config_Manager {
 	 * Each WordPress constant is defined only when it is still free. Otherwise PHP
 	 * would print a warning on every page of a site that sets it somewhere else.
 	 *
+	 * The block also checks the end time saved in the marker, so logging stops on
+	 * time even when the plugin can no longer run.
+	 *
 	 * @param string $log_path    Absolute log path.
 	 * @param string $marker_path Absolute debug-state marker path.
 	 * @return string
@@ -397,6 +459,10 @@ final class WDLC_Config_Manager {
 			. "define( '" . self::CONFIGURED_PATH_CONSTANT . "', " . $exported_log_path . " );\n"
 			. "define( '" . self::MARKER_PATH_CONSTANT . "', " . $exported_marker_path . " );\n"
 			. '$wdlc_debug_enabled = is_file( ' . self::MARKER_PATH_CONSTANT . " );\n"
+			. "\$wdlc_debug_expires = array();\n"
+			. "if ( \$wdlc_debug_enabled && preg_match( '/^expires:(\\d+)\$/m', (string) @file_get_contents( " . self::MARKER_PATH_CONSTANT . " ), \$wdlc_debug_expires ) ) {\n"
+			. "\t\$wdlc_debug_enabled = time() < (int) \$wdlc_debug_expires[1];\n"
+			. "}\n"
 			. "if ( ! defined( 'WP_DEBUG' ) ) {\n"
 			. "\tdefine( 'WP_DEBUG', \$wdlc_debug_enabled );\n"
 			. "}\n"
@@ -406,7 +472,7 @@ final class WDLC_Config_Manager {
 			. "if ( ! defined( 'WP_DEBUG_DISPLAY' ) ) {\n"
 			. "\tdefine( 'WP_DEBUG_DISPLAY', false );\n"
 			. "}\n"
-			. "unset( \$wdlc_debug_enabled );\n"
+			. "unset( \$wdlc_debug_enabled, \$wdlc_debug_expires );\n"
 			. self::END_MARKER;
 	}
 
@@ -1490,10 +1556,12 @@ final class WDLC_Config_Manager {
 			return $status;
 		}
 
-		$status['host_configuration']          = true;
-		$status['managed']                     = true;
-		$status['managed_enabled']             = $marker_enabled;
-		$status['marker_control_ready']        = true;
+		$status['host_configuration']   = true;
+		$status['managed']              = true;
+		$status['managed_enabled']      = $marker_enabled;
+		$status['marker_control_ready'] = true;
+		// The loaded values match, so the block is in a working position.
+		$status['managed_position_valid']      = true;
 		$status['runtime_configuration_ready'] = true;
 
 		return $status;

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       W3NetLab Debug Log Console
  * Description:       Temporarily enable hidden debug logging, auto-disable it, and inspect complete log entries from the dashboard.
- * Version:           1.1.0
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            W3NetLab
@@ -19,13 +19,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WDLC_VERSION', '1.1.0' );
+define( 'WDLC_VERSION', '1.2.0' );
 define( 'WDLC_FILE', __FILE__ );
 define( 'WDLC_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WDLC_URL', plugin_dir_url( __FILE__ ) );
 
 require_once WDLC_PATH . 'includes/class-wdlc-config-manager.php';
 require_once WDLC_PATH . 'includes/class-wdlc-log-manager.php';
+require_once WDLC_PATH . 'includes/class-wdlc-log-cleaner.php';
 require_once WDLC_PATH . 'includes/class-wdlc-admin.php';
 
 /**
@@ -44,6 +45,7 @@ final class WDLC_Plugin {
 	 */
 	public static function init() {
 		WDLC_Admin::init();
+		WDLC_Log_Cleaner::init();
 
 		add_action( 'init', array( __CLASS__, 'maybe_enforce_expiration' ), 1 );
 		add_action( 'wdlc_auto_disable_debug', array( __CLASS__, 'auto_disable_debug' ) );
@@ -52,13 +54,14 @@ final class WDLC_Plugin {
 	}
 
 	/**
-	 * Clear stale activation state.
+	 * Clear stale activation state and restart the clean-up of old logs.
 	 *
 	 * @return void
 	 */
 	public static function activate() {
 		self::delete_auto_disable_error();
 		self::delete_enable_verification();
+		WDLC_Log_Cleaner::schedule();
 	}
 
 	/**
@@ -93,6 +96,7 @@ final class WDLC_Plugin {
 		self::delete_auto_disable_at();
 		self::delete_auto_disable_error();
 		self::delete_enable_verification();
+		WDLC_Log_Cleaner::unschedule();
 
 		WDLC_Config_Manager::remove_managed_block();
 	}
@@ -109,6 +113,11 @@ final class WDLC_Plugin {
 		}
 
 		$expires_at = self::get_auto_disable_at();
+
+		if ( $expires_at <= 0 ) {
+			$session    = WDLC_Log_Manager::get_session_times();
+			$expires_at = $session['expires'];
+		}
 
 		if ( $expires_at <= 0 || $expires_at > time() ) {
 			return;
@@ -160,6 +169,24 @@ final class WDLC_Plugin {
 		self::delete_auto_disable_at();
 		self::delete_auto_disable_error();
 		self::delete_enable_verification();
+	}
+
+	/**
+	 * Whether logging without an end time has been on for more than a day.
+	 *
+	 * @return bool
+	 */
+	public static function needs_shutoff_reminder() {
+		if ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG || ! WDLC_Log_Manager::is_debug_enabled() ) {
+			return false;
+		}
+
+		$session = WDLC_Log_Manager::get_session_times();
+
+		return 0 === $session['expires']
+			&& 0 === self::get_auto_disable_at()
+			&& $session['started'] > 0
+			&& time() - $session['started'] > DAY_IN_SECONDS;
 	}
 
 	/**
@@ -359,7 +386,7 @@ final class WDLC_Plugin {
 	 *
 	 * @return bool Whether a blog switch occurred.
 	 */
-	private static function switch_to_cron_site() {
+	public static function switch_to_cron_site() {
 		if ( ! is_multisite() ) {
 			return false;
 		}

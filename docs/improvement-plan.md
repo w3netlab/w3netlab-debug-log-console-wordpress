@@ -21,9 +21,12 @@ The support forum and the reviews were empty, so there are no user reports yet.
 Size: **S** = less than half a day, **M** = about a day, **L** = several days.
 Risk means the risk for sites that already use the plugin.
 
-## Version 1.1.0 (in the pull request)
+## Version 1.1.0 (merged, not published)
 
-Ordered by importance. Items 1, 2, 4, 5, 6 and 7 were seen on a real WordPress with version
+Item 14 and the new screenshots came just after the merge, so they are in pull request 2.
+Publishing 1.2.0 directly gives users everything below.
+
+Ordered by importance. Items 1, 2, 4, 5, 6, 7 and 14 were seen on a real WordPress with version
 1.0.0 before they were fixed.
 
 | # | Problem in 1.0.0 | Fix | Size | Risk |
@@ -41,31 +44,38 @@ Ordered by importance. Items 1, 2, 4, 5, 6 and 7 were seen on a real WordPress w
 | 11 | If WordPress uses no `wp-config.php` of its own, the plugin could pick the file of another WordPress in the folder above. | The same rule as WordPress itself is used. | S | Low |
 | 12 | Missing screen reader labels, weak contrast of line numbers, and plural forms that do not work in every language. | Fixed. | S | None |
 | 13 | The readme did not say that Nginx ignores the protection files, or that the plugin should be deactivated before removing it by FTP. | Two new questions in the FAQ. | S | None |
+| 14 | When the hosting provider had installed the generated block, logging could not be switched on. The plugin tried to edit `wp-config.php` instead. | The plugin now uses the provider's block. | S | Low |
 
 Sites that already have the 1.0.0 block in `wp-config.php` keep it. Version 1.1.0 can still
 switch it on and off and remove it.
 
-## Version 1.2.0 (suggested next)
+## Version 1.2.0 (in pull request 2)
+
+You agreed to these suggestions on 11 December 2026.
+
+| # | Change | Why | Size | Risk |
+| --- | --- | --- | --- | --- |
+| 1 | The block in `wp-config.php` checks the end time itself. | Before, logging never stopped if the plugin folder was removed by FTP or the plugin failed. | M | Medium: the block changes. A site set up by an older version gets the new block the next time logging is enabled. If that is not possible, the old block keeps working as before. |
+| 2 | New sites with the normal `define( 'WP_DEBUG', false );` can enable logging with one click. | The yellow warning and the tick box were not needed there. Any other value still needs approval. | S | Low |
+| 3 | `DISALLOW_FILE_MODS` is respected for first-time setup. | The site owner asked for no file changes. Sites already set up keep working, and deactivating still cleans up. | S | Low |
+| 4 | Old logs can be deleted automatically after 7, 14, 30 or 90 days. Off by default. | Logs can contain personal data. | M | Low |
+| 5 | The log opens at the newest entries. | That is what people look for. | S | None |
+| 6 | A reminder after 24 hours when logging has no end time. It is shown only on the dashboard home and the plugin page. | It is easy to forget. | S | None |
+| 7 | Green messages stay until they are closed. | Slow readers and screen reader users could miss them. | S | None |
+
+The public screenshots are replaced in the same pull request.
+
+**Still to do by you:** on the test site from the old screenshots, deactivate and delete the plugin
+(this removes the log whose name was public), or click "Clear log" there.
+
+## Ideas for a later version
 
 | # | Idea | Why | Size | Risk |
 | --- | --- | --- | --- | --- |
-| 1 | Make the end time work without the plugin. The block in `wp-config.php` would check the time itself. | Today, if the plugin folder is removed by FTP or the plugin fails while logging is on, logging never stops. | M | Medium: changes the block in `wp-config.php` |
-| 2 | Check whether the log can be opened from the web, and show a warning with the Nginx rule. The site would only ask itself. | On Nginx only the random filename protects the log. | M | Low |
-| 3 | Limit the log size while logging is on. | The log can fill the disk. Today there is only a notice after 10 MB, when somebody opens the page. | M | Low |
-| 4 | Say which setting blocked logging. | The current message only says that the settings "did not match". | S | None |
-| 5 | Accept `defined( 'WP_DEBUG' ) \|\| define( ... )` and simple values such as `1` and `0`. | More sites can use the plugin. | S | Low |
-
-## Needs your decision
-
-| # | Question | Suggestion |
-| --- | --- | --- |
-| 1 | The three public screenshots show a real hosting account name, a test domain and that site's secret log filename. Replace them? | Yes. Take new ones from a local site, and delete that log (or the plugin) on the test site. Screenshot 2 also shows an empty log, but its caption promises log entries. |
-| 2 | Almost every new site has `define( 'WP_DEBUG', false );`. The plugin shows a yellow warning and asks for a tick box first. Should this normal case be one click? | Yes, for exactly this default value. |
-| 3 | Some sites set `DISALLOW_FILE_MODS` to forbid file changes from the dashboard. The plugin still edits `wp-config.php` there. Should it stop? | Yes for first-time setup. Sites already set up would keep working. |
-| 4 | Logs stay until somebody deletes them. They can contain personal data. Delete them automatically after some days? | Offer it as a setting, off by default. |
-| 5 | Show the newest entry first, or open the list at the bottom? Today it opens at the oldest of the last 1,500 lines. | Open at the bottom. |
-| 6 | Keep "Until manually disabled"? It goes against the idea of time-limited logging. | Keep it, but show a reminder after 24 hours. |
-| 7 | The green message disappears after 5 seconds. Slow readers and screen reader users can miss it. | Let it stay until it is closed. |
+| 1 | Check whether the log can be opened from the web, and show a warning with the Nginx rule. The site would only ask itself. | On Nginx only the random filename protects the log. | M | Low |
+| 2 | Limit the log size while logging is on. | The log can fill the disk. Today there is only a notice after 10 MB, when somebody opens the page. | M | Low |
+| 3 | Say which setting blocked logging. | The current message only says that the settings "did not match". | S | None |
+| 4 | Accept `defined( 'WP_DEBUG' ) \|\| define( ... )` and simple values such as `1` and `0`. | More sites can use the plugin. | S | Low |
 
 ## Later, or only if users ask
 

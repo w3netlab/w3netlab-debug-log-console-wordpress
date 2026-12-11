@@ -165,6 +165,72 @@ class Test_WDLC_Log_Manager extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The marker keeps the start and end time, and a new session replaces both.
+	 */
+	public function test_session_times() {
+		$this->assertSame(
+			array(
+				'started' => 0,
+				'expires' => 0,
+			),
+			WDLC_Log_Manager::get_session_times()
+		);
+
+		$end = time() + 600;
+		$this->assertTrue( WDLC_Log_Manager::set_debug_enabled( true, $end ) );
+		$this->assertSame( $end, WDLC_Log_Manager::get_session_times()['expires'] );
+		$this->assertEqualsWithDelta( time(), WDLC_Log_Manager::get_session_times()['started'], 5 );
+
+		$this->assertTrue( WDLC_Log_Manager::set_debug_enabled( true ) );
+		$this->assertSame( 0, WDLC_Log_Manager::get_session_times()['expires'] );
+	}
+
+	/**
+	 * Old logs are deleted only when that is turned on and logging is off.
+	 */
+	public function test_old_logs_are_deleted_only_when_allowed() {
+		$old = time() - ( 8 * DAY_IN_SECONDS );
+		$this->read( "archive\n" );
+		WDLC_Log_Manager::rotate();
+		$archive = WDLC_Log_Manager::get_rotated_log_path();
+		$this->read( "active\n" );
+		touch( $this->path, $old );
+		touch( $archive, $old );
+
+		WDLC_Log_Cleaner::run();
+		$this->assertStringEqualsFile( $this->path, "active\n", 'Off by default.' );
+		$this->assertFileExists( $archive );
+
+		$this->assertTrue( WDLC_Log_Cleaner::set_days( 14 ) );
+		WDLC_Log_Cleaner::run();
+		$this->assertStringEqualsFile( $this->path, "active\n", 'Not old enough.' );
+		$this->assertFileExists( $archive );
+
+		$this->assertTrue( WDLC_Log_Cleaner::set_days( 7 ) );
+		WDLC_Log_Manager::set_debug_enabled( true );
+		WDLC_Log_Cleaner::run();
+		clearstatcache();
+		$this->assertStringEqualsFile( $this->path, "active\n", 'Logging is on.' );
+		$this->assertFileDoesNotExist( $archive );
+
+		WDLC_Log_Manager::set_debug_enabled( false );
+		WDLC_Log_Cleaner::run();
+		$this->assertStringEqualsFile( $this->path, '' );
+	}
+
+	/**
+	 * The daily event exists only while the clean-up is on.
+	 */
+	public function test_clean_up_event() {
+		$this->assertTrue( WDLC_Log_Cleaner::set_days( 30 ) );
+		$this->assertNotFalse( wp_next_scheduled( WDLC_Log_Cleaner::HOOK ) );
+		$this->assertFalse( WDLC_Log_Cleaner::set_days( 5 ), 'Only the offered choices are accepted.' );
+		$this->assertSame( 30, WDLC_Log_Cleaner::get_days() );
+		$this->assertTrue( WDLC_Log_Cleaner::set_days( 0 ) );
+		$this->assertFalse( wp_next_scheduled( WDLC_Log_Cleaner::HOOK ) );
+	}
+
+	/**
 	 * Paths outside the storage folder are refused.
 	 */
 	public function test_unsafe_paths_are_refused() {

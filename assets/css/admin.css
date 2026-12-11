@@ -46,12 +46,7 @@
 	display: block;
 	margin-left: 0;
 	margin-right: 0;
-	transition: opacity 0.25s ease;
 	width: 100%;
-}
-
-.wdlc-action-notice.is-wdlc-hiding {
-	opacity: 0;
 }
 
 .wdlc-version {
@@ -61,12 +56,6 @@
 	font-size: 12px;
 	font-weight: 600;
 	padding: 5px 10px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.wdlc-action-notice {
-		transition: none;
-	}
 }
 
 .wdlc-status-grid {
@@ -501,6 +490,24 @@
 	font-size: 34px;
 	height: 34px;
 	width: 34px;
+}
+
+.wdlc-control-form .wdlc-default-setting-note,
+.wdlc-retention-form .description {
+	flex: 1 1 100%;
+	margin: 0;
+}
+
+.wdlc-retention-form {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-top: 16px;
+}
+
+.wdlc-retention-form label {
+	font-weight: 600;
 }
 
 .wdlc-help {

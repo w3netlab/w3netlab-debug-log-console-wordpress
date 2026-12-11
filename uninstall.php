@@ -20,6 +20,7 @@ if ( is_multisite() && (int) get_main_site_id() !== get_current_blog_id() ) {
 }
 
 wp_clear_scheduled_hook( 'wdlc_auto_disable_debug', array(), true );
+wp_clear_scheduled_hook( 'wdlc_delete_old_logs', array(), true );
 
 if ( $wdlc_switched_for_cron ) {
 	restore_current_blog();
@@ -30,11 +31,13 @@ WDLC_Log_Manager::remove_storage();
 
 if ( is_multisite() ) {
 	delete_site_option( 'wdlc_auto_disable_at' );
+	delete_site_option( 'wdlc_log_retention_days' );
 	delete_site_option( 'wdlc_auto_disable_error' );
 	delete_site_option( 'wdlc_enable_verification_pending' );
 	delete_site_transient( 'wdlc_activation_redirect' );
 } else {
 	delete_option( 'wdlc_auto_disable_at' );
+	delete_option( 'wdlc_log_retention_days' );
 	delete_option( 'wdlc_auto_disable_error' );
 	delete_option( 'wdlc_enable_verification_pending' );
 	delete_transient( 'wdlc_activation_redirect' );

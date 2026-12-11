@@ -19,7 +19,8 @@ A live WordPress.org plugin with real users. Updates must not break existing sit
 - Blocks written by older versions stay in users' `wp-config.php`. New code must
   still recognise, control and remove them.
 - Debugging is on only while the marker file `.wdlc-debug-enabled` exists in the
-  uploads storage folder.
+  uploads storage folder. The marker also holds the start and end time, and the block
+  in `wp-config.php` reads the end time without the plugin.
 - The version number is in three places: the plugin header, `WDLC_VERSION`, and
   `Stable tag` in `readme.txt`.
 
