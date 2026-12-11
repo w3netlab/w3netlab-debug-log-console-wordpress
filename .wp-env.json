@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/wp-env.json",
+	"core": null,
+	"phpVersion": "8.3",
+	"port": 8896,
+	"testsPort": 8897,
+	"plugins": [
+		"https://downloads.wordpress.org/plugin/plugin-check.latest-stable.zip"
+	],
+	"mappings": {
+		"wp-content/plugins/w3netlab-debug-log-console": "."
+	}
+}
