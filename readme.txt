@@ -136,7 +136,7 @@ No. Logs and settings stay on the WordPress installation.
 
 = 1.2.0 =
 
-Logging now stops on time even without the plugin, and old logs can be deleted automatically.
+Safer wp-config.php changes, correct display of non-English log text, and logging that stops on time even without the plugin.
 
 = 1.1.0 =
 

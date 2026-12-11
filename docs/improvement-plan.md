@@ -21,7 +21,10 @@ The support forum and the reviews were empty, so there are no user reports yet.
 Size: **S** = less than half a day, **M** = about a day, **L** = several days.
 Risk means the risk for sites that already use the plugin.
 
-## Version 1.1.0 (in the first pull request)
+## Version 1.1.0 (merged, not published)
+
+Item 14 and the new screenshots came just after the merge, so they are in pull request 2.
+Publishing 1.2.0 directly gives users everything below.
 
 Ordered by importance. Items 1, 2, 4, 5, 6, 7 and 14 were seen on a real WordPress with version
 1.0.0 before they were fixed.
@@ -46,7 +49,7 @@ Ordered by importance. Items 1, 2, 4, 5, 6, 7 and 14 were seen on a real WordPre
 Sites that already have the 1.0.0 block in `wp-config.php` keep it. Version 1.1.0 can still
 switch it on and off and remove it.
 
-## Version 1.2.0 (in the second pull request)
+## Version 1.2.0 (in pull request 2)
 
 You agreed to these suggestions on 11 December 2026.
 
@@ -60,7 +63,7 @@ You agreed to these suggestions on 11 December 2026.
 | 6 | A reminder after 24 hours when logging has no end time. It is shown only on the dashboard home and the plugin page. | It is easy to forget. | S | None |
 | 7 | Green messages stay until they are closed. | Slow readers and screen reader users could miss them. | S | None |
 
-The public screenshots were replaced in 1.1.0.
+The public screenshots are replaced in the same pull request.
 
 **Still to do by you:** on the test site from the old screenshots, deactivate and delete the plugin
 (this removes the log whose name was public), or click "Clear log" there.
