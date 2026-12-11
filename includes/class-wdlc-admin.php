@@ -139,6 +139,7 @@ final class WDLC_Admin {
 	/**
 	 * Load assets only on this plugin's page.
 	 *
+	 * @param string $hook_suffix Current administration-page hook suffix.
 	 * @return void
 	 */
 	public static function enqueue_assets( $hook_suffix ) {
@@ -600,7 +601,7 @@ final class WDLC_Admin {
 								<?php foreach ( $entry['lines'] as $line ) : ?>
 									<?php
 									$line_level = WDLC_Log_Manager::detect_level( $line );
-									$line_number++;
+									++$line_number;
 									?>
 									<div class="wdlc-log-line level-<?php echo esc_attr( $line_level ); ?>">
 										<span class="wdlc-line-number"><?php echo esc_html( $line_number ); ?></span>

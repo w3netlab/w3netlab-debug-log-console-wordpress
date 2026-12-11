@@ -114,7 +114,7 @@ final class WDLC_Log_Manager {
 			$normalized = wp_normalize_path( $path );
 			$updated    = self::update_path_option( $normalized );
 
-			if ( ! $updated && $normalized !== self::get_path_option() ) {
+			if ( ! $updated && self::get_path_option() !== $normalized ) {
 				@unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes only the just-created, validated plugin-owned file when its option cannot be saved.
 
 				return new WP_Error(
@@ -161,7 +161,7 @@ final class WDLC_Log_Manager {
 		$path      = wp_normalize_path( $path );
 		$directory = wp_normalize_path( self::get_log_directory() );
 
-		if ( '' === $directory || $directory !== wp_normalize_path( dirname( $path ) ) ) {
+		if ( '' === $directory || wp_normalize_path( dirname( $path ) ) !== $directory ) {
 			return false;
 		}
 
@@ -210,7 +210,7 @@ final class WDLC_Log_Manager {
 
 		$updated = self::update_path_option( $path );
 
-		if ( ! $updated && $path !== self::get_path_option() ) {
+		if ( ! $updated && self::get_path_option() !== $path ) {
 			return new WP_Error(
 				'wdlc_log_path_recovery_save',
 				__( 'WordPress could not restore the protected log-path metadata.', 'w3netlab-debug-log-console' )
@@ -488,7 +488,7 @@ final class WDLC_Log_Manager {
 				);
 			}
 
-			$entry_index                         = count( $entries ) - 1;
+			$entry_index                        = count( $entries ) - 1;
 			$entries[ $entry_index ]['lines'][] = $line;
 		}
 
@@ -780,7 +780,7 @@ final class WDLC_Log_Manager {
 		$path      = wp_normalize_path( $path );
 		$directory = wp_normalize_path( self::get_log_directory() );
 
-		if ( '' === $directory || $directory !== wp_normalize_path( dirname( $path ) ) ) {
+		if ( '' === $directory || wp_normalize_path( dirname( $path ) ) !== $directory ) {
 			return false;
 		}
 
@@ -844,7 +844,7 @@ final class WDLC_Log_Manager {
 		if ( is_multisite() ) {
 			$main_site_id = (int) get_main_site_id();
 
-			if ( $main_site_id !== get_current_blog_id() ) {
+			if ( get_current_blog_id() !== $main_site_id ) {
 				switch_to_blog( $main_site_id );
 				$switched = true;
 			}

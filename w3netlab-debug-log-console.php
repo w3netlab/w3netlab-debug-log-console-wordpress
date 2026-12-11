@@ -11,6 +11,8 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       w3netlab-debug-log-console
  * Network:           true
+ *
+ * @package W3NetLab_Debug_Log_Console
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -191,7 +193,7 @@ final class WDLC_Plugin {
 			? update_site_option( self::AUTO_DISABLE_OPTION, $timestamp )
 			: update_option( self::AUTO_DISABLE_OPTION, $timestamp, false );
 
-		return $updated || $timestamp === self::get_auto_disable_at();
+		return $updated || self::get_auto_disable_at() === $timestamp;
 	}
 
 	/**
@@ -259,7 +261,7 @@ final class WDLC_Plugin {
 			? update_site_option( self::ENABLE_VERIFY_OPTION, $value )
 			: update_option( self::ENABLE_VERIFY_OPTION, $value, false );
 
-		return $updated || $value === self::get_enable_verification();
+		return $updated || self::get_enable_verification() === $value;
 	}
 
 	/**
@@ -359,7 +361,7 @@ final class WDLC_Plugin {
 
 		$main_site_id = (int) get_main_site_id();
 
-		if ( $main_site_id === get_current_blog_id() ) {
+		if ( get_current_blog_id() === $main_site_id ) {
 			return false;
 		}
 
