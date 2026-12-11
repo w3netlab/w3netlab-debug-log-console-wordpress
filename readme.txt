@@ -87,9 +87,9 @@ No. Logs and settings stay on the WordPress installation.
 
 == Screenshots ==
 
-1. Dashboard showing the current logging status and session controls.
-2. Debugging enabled with search, severity filtering, and complete multi-line error entries.
-3. Dashboard showing debug logs.
+1. The dashboard page with logging switched off.
+2. A running debug session with the shutoff time, the countdown and log entries.
+3. Search and severity filter, showing one complete error with its stack trace.
 
 == Changelog ==
 
@@ -105,6 +105,7 @@ No. Logs and settings stay on the WordPress installation.
 * Improved: debug settings with a comment on the same line can now be preserved and restored.
 * Improved: no extra database query on visitors' requests while logging is off.
 * Improved: screen reader labels, number contrast, and plural forms in translations.
+* New screenshots.
 * Tested with WordPress 7.2.
 
 = 1.0.0 - 2026-07-31 =

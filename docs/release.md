@@ -39,6 +39,12 @@ the number after `Stable tag:` in `readme.txt`.
    Copy-Item -Path "dist\w3netlab-debug-log-console\*" -Destination "$HOME\source\repos\svn-w3netlab-debug-log-console\trunk" -Recurse -Force
    ```
 
+   Copy the screenshots, banner and icon too. Unchanged images are skipped when you publish:
+
+   ```powershell
+   Copy-Item -Path ".wordpress-org\*" -Destination "$HOME\source\repos\svn-w3netlab-debug-log-console\assets" -Force
+   ```
+
 5. Go to the WordPress.org copy, add any new files, and create the version folder:
 
    ```powershell
@@ -87,12 +93,3 @@ the number after `Stable tag:` in `readme.txt`.
 
 After some minutes, check https://wordpress.org/plugins/w3netlab-debug-log-console/ and update the
 plugin on one test site first.
-
-## New screenshots, banner or icon
-
-These live in `.wordpress-org` here and in `assets` in the WordPress.org copy. Copy them there
-before step 6:
-
-```powershell
-Copy-Item -Path "$HOME\source\repos\w3netlab-debug-log-console-wordpress\.wordpress-org\*" -Destination "$HOME\source\repos\svn-w3netlab-debug-log-console\assets" -Force
-```
