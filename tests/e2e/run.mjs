@@ -166,6 +166,24 @@ try {
 		wp( 'plugin', 'activate', SLUG );
 	}
 
+	console.log( '\nBlock installed by the hosting provider in another file' );
+	reset( withDebug( '' ) );
+	wp( 'eval', "WDLC_Log_Manager::prepare_storage();" );
+	const hostBlock = wp( 'eval', "echo WDLC_Config_Manager::get_host_configuration_block( WDLC_Log_Manager::get_log_path() );" );
+	shell( `chmod -R 777 ${ STORAGE }; cat > /var/www/html/wp-config-extra.php`, '<?php\n' + hostBlock + '\n' );
+	const hostConfig = withDebug( "require __DIR__ . '/wp-config-extra.php';" );
+
+	for ( const mode of [ '444', '644' ] ) {
+		writeConfig( hostConfig );
+		shell( `chmod ${ mode } ${ CONFIG }` );
+		await enable();
+		check( `mode ${ mode }: it can be switched on`, await isLogging() );
+		check( `mode ${ mode }: wp-config.php is not changed`, readConfig() === hostConfig );
+		await disable();
+		check( `mode ${ mode }: it can be switched off`, ! ( await isLogging() ) );
+		shell( `chmod 644 ${ CONFIG }` );
+	}
+
 	console.log( '\nUpdate from version 1.0.0 while logging is on' );
 	reset( withDebug( DEFAULT ) );
 	await enable();
@@ -200,6 +218,7 @@ try {
 	check( 'the storage folder is gone', shell( `[ -e ${ STORAGE } ] && echo yes || echo no` ).trim() === 'no' );
 	check( 'no options are left', wp( 'option', 'list', '--search=wdlc_*', '--format=count' ) === '0' );
 } finally {
+	shell( `chmod 644 ${ CONFIG }` );
 	writeConfig( original );
 	shell( 'rm -f /var/www/html/wp-config-extra.php /var/www/html/wdlc-error.php' );
 	wp( 'plugin', 'activate', SLUG );

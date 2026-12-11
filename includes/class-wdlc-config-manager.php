@@ -1490,10 +1490,12 @@ final class WDLC_Config_Manager {
 			return $status;
 		}
 
-		$status['host_configuration']          = true;
-		$status['managed']                     = true;
-		$status['managed_enabled']             = $marker_enabled;
-		$status['marker_control_ready']        = true;
+		$status['host_configuration']   = true;
+		$status['managed']              = true;
+		$status['managed_enabled']      = $marker_enabled;
+		$status['marker_control_ready'] = true;
+		// The loaded values match, so the block is in a working position.
+		$status['managed_position_valid']      = true;
 		$status['runtime_configuration_ready'] = true;
 
 		return $status;

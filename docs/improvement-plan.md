@@ -23,7 +23,7 @@ Risk means the risk for sites that already use the plugin.
 
 ## Version 1.1.0 (in the pull request)
 
-Ordered by importance. Items 1, 2, 4, 5, 6 and 7 were seen on a real WordPress with version
+Ordered by importance. Items 1, 2, 4, 5, 6, 7 and 14 were seen on a real WordPress with version
 1.0.0 before they were fixed.
 
 | # | Problem in 1.0.0 | Fix | Size | Risk |
@@ -41,6 +41,7 @@ Ordered by importance. Items 1, 2, 4, 5, 6 and 7 were seen on a real WordPress w
 | 11 | If WordPress uses no `wp-config.php` of its own, the plugin could pick the file of another WordPress in the folder above. | The same rule as WordPress itself is used. | S | Low |
 | 12 | Missing screen reader labels, weak contrast of line numbers, and plural forms that do not work in every language. | Fixed. | S | None |
 | 13 | The readme did not say that Nginx ignores the protection files, or that the plugin should be deactivated before removing it by FTP. | Two new questions in the FAQ. | S | None |
+| 14 | When the hosting provider had installed the generated block, logging could not be switched on. The plugin tried to edit `wp-config.php` instead. | The plugin now uses the provider's block. | S | Low |
 
 Sites that already have the 1.0.0 block in `wp-config.php` keep it. Version 1.1.0 can still
 switch it on and off and remove it.

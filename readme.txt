@@ -97,6 +97,7 @@ No. Logs and settings stay on the WordPress installation.
 
 * Fixed: PHP warnings that could appear on the website when `WP_DEBUG` was already set with `const` or in an included file.
 * Fixed: changes to `wp-config.php` are checked for PHP syntax errors before they are written, and commented-out code is no longer mistaken for real code.
+* Fixed: logging could not be switched on when the hosting provider had installed the generated configuration block.
 * Fixed: log lines with some non-English letters or invalid characters were split or shown empty.
 * Fixed: a log with one very long last line was reported as empty.
 * Fixed: the "Frontend display" card showed "Visible" on sites where errors were hidden.
