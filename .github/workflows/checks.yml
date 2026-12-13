@@ -84,7 +84,8 @@ jobs:
       # Plugin Check needs a newer WordPress than the oldest tested here, and
       # these jobs do not use it (the plugin-check job does).
       - name: Leave Plugin Check out of the test site
-        run: echo '{ "plugins": [] }' > .wp-env.override.json
+        run: |
+          echo '{ "plugins": [] }' > .wp-env.override.json
       - run: npm run env:start
       - name: Versions in the container
         run: |
