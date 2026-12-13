@@ -44,10 +44,19 @@ The local site is at http://localhost:8896/wp-admin/ (user `admin`, password `pa
 | Command | What it does |
 | --- | --- |
 | `composer lint` | Checks the WordPress coding standards |
+| `composer analyse` | Static analysis (PHPStan) |
 | `npm test` | Runs the unit tests |
 | `npm run test:e2e` | Enables, disables and uninstalls the plugin on the local site |
 | `npm run build` | Puts the release files in `dist/` |
+| `npm run plugin-check` | Builds the release files and runs WordPress.org's Plugin Check on them |
 | `npm run env:stop` | Stops the local site |
+
+GitHub runs these checks for every pull request, and the unit tests on every
+PHP version from 7.4 to 8.4, each with a WordPress release of its time: from PHP
+7.4 with WordPress 6.0 (the oldest the plugin supports) to PHP 8.4 with the
+latest WordPress.
+
+Report a security problem privately, see [SECURITY.md](SECURITY.md).
 
 - [Improvement plan](docs/improvement-plan.md)
 - [How to publish a release](docs/release.md)

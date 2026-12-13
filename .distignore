@@ -20,11 +20,13 @@
 /.wp-env.override.json
 /CLAUDE.md
 /README.md
+/SECURITY.md
 /composer.json
 /composer.lock
 /package.json
 /package-lock.json
 /phpcs.xml.dist
+/phpstan.neon.dist
 /phpunit.xml.dist
 *.zip
 *.log

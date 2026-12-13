@@ -352,7 +352,7 @@ final class WDLC_Plugin {
 	/**
 	 * Clear automatic-shutoff events from the canonical cron site.
 	 *
-	 * @return int|false|WP_Error
+	 * @return int|WP_Error
 	 */
 	public static function clear_auto_disable_event() {
 		$switched = self::switch_to_cron_site();
