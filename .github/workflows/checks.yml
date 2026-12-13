@@ -1,3 +1,6 @@
+# Runs on every pull request and on pushes to main. The repository is public:
+# pull requests from forks get a read-only token and no secrets, and the jobs
+# use none. Actions are pinned to the commit of a release tag (in the comment).
 name: Checks
 
 on:
@@ -14,32 +17,96 @@ concurrency:
 
 jobs:
   standards:
-    name: Coding standards
+    name: Coding standards and static analysis
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '7.4'
           coverage: none
       - name: PHP syntax on the oldest supported version
         run: find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
       - run: composer install --no-progress
-      - run: vendor/bin/phpcs
+      - name: Coding standards (PHPCS)
+        run: vendor/bin/phpcs
+      - name: Static analysis (PHPStan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
   tests:
-    name: WordPress tests
+    # Every PHP version the plugin supports, each with a WordPress release of
+    # its time, from the oldest pair it supports (PHP 7.4, WordPress 6.0) to
+    # the newest. The browser test runs once, on the newest.
+    name: WordPress tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: PHP 7.4, WordPress 6.0
+            php: '7.4'
+            core: https://wordpress.org/wordpress-6.0.zip
+          - name: PHP 8.0, WordPress 6.2
+            php: '8.0'
+            core: https://wordpress.org/wordpress-6.2.zip
+          - name: PHP 8.1, WordPress 6.4
+            php: '8.1'
+            core: https://wordpress.org/wordpress-6.4.zip
+          - name: PHP 8.2, WordPress 6.6
+            php: '8.2'
+            core: https://wordpress.org/wordpress-6.6.zip
+          - name: PHP 8.3, WordPress 7.0
+            php: '8.3'
+            core: https://wordpress.org/wordpress-7.0.zip
+          - name: PHP 8.4, latest WordPress
+            php: '8.4'
+            core: https://wordpress.org/latest.zip
+            e2e: true
+    env:
+      WP_ENV_PHP_VERSION: ${{ matrix.php }}
+      WP_ENV_CORE: ${{ matrix.core }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Composer resolves for PHP 7.4 (composer.json), so the same tools run
+      # inside every WordPress container.
       - run: composer install --no-progress
+      # Plugin Check needs a newer WordPress than the oldest tested here, and
+      # these jobs do not use it (the plugin-check job does).
+      - name: Leave Plugin Check out of the test site
+        run: echo '{ "plugins": [] }' > .wp-env.override.json
       - run: npm run env:start
+      - name: Versions in the container
+        run: |
+          npx wp-env run tests-cli wp cli info
+          npx wp-env run tests-cli wp core version
       - run: npm test
-      - run: npm run test:e2e
+      - if: matrix.e2e
+        run: npm run test:e2e
+
+  plugin-check:
+    name: Release files and Plugin Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run env:start
+      - name: Build the release files and run Plugin Check on them
+        run: npm run plugin-check

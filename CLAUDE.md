@@ -26,7 +26,7 @@ A live WordPress.org plugin with real users. Updates must not break existing sit
 
 ## Checks before a pull request
 
-`composer lint`, `npm test` and `npm run test:e2e` (after `npm run env:start`, port 8896).
+`composer lint`, `composer analyse`, `npm test`, `npm run test:e2e` and `npm run plugin-check` (after `npm run env:start`, port 8896).
 Never uninstall the plugin on the local site without `--skip-delete`: its folder there is
 this repository, so a normal uninstall deletes the source files.
 

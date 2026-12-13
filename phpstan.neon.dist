@@ -1,0 +1,29 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+# Level 5 to start: it checks calls, arguments and dead code. Level 6 and up
+# mostly ask for array shapes in the doc comments of the wp-config.php editor.
+parameters:
+    level: 5
+    phpVersion: 70400
+    paths:
+        - w3netlab-debug-log-console.php
+        - uninstall.php
+        - includes
+    bootstrapFiles:
+        - tests/phpstan/bootstrap.php
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        # has_valid_syntax() calls token_get_all() with TOKEN_PARSE only for the
+        # ParseError it throws on invalid PHP; the tokens are not needed.
+        -
+            identifier: function.resultUnused
+            message: '#^Call to function token_get_all\(\) on a separate line has no effect\.$#'
+            path: includes/class-wdlc-config-manager.php
+        # prepare_storage() checks for a symbolic link again after creating the
+        # directory, because one can appear in between. PHPStan assumes the
+        # filesystem did not change since the first is_link().
+        -
+            identifier: booleanOr.leftAlwaysFalse
+            message: '#^Left side of \|\| is always false\.$#'
+            path: includes/class-wdlc-log-manager.php
